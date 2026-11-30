@@ -6,17 +6,20 @@ deployment. Record the revision, UTC window, fixture type, requested mode, sampl
 
 ## Run
 
-Requires Python 3 and the existing `BDD_RECRUITER_EMAIL` and `BDD_RECRUITER_PASSWORD` environment variables.
+Requires Java 21+, Maven, and the existing `BDD_RECRUITER_EMAIL` and `BDD_RECRUITER_PASSWORD` environment variables.
 Grounded mode also reads `BDD_CANDIDATE_QUESTION`, which must reliably return a cited answer for the synthetic fixture.
-The runner only targets the staging API. From the repository root, replace `123` with the synthetic candidate ID:
+The runner only targets the staging API. From the `e2e` Maven project, replace `123` with the synthetic candidate ID:
 
 ```powershell
-python deploy/cv-chat-staging-benchmark.py --candidate-id 123 --mode ocr --samples 2 --concurrency 2 --confirm-synthetic-staging
-python deploy/cv-chat-staging-benchmark.py --candidate-id 123 --mode ocr --samples 20 --concurrency 2 --confirm-synthetic-staging
-python deploy/cv-chat-staging-benchmark.py --candidate-id 123 --mode grounded --samples 20 --concurrency 2 --confirm-synthetic-staging
+$main = "-Dexec.mainClass=com.nevgiu.hrai.bdd.benchmark.CvChatStagingBenchmark"
+mvn -B -ntp test-compile exec:java "-Dexec.classpathScope=test" $main "-Dexec.args=123 ocr 2 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:java "-Dexec.classpathScope=test" $main "-Dexec.args=123 ocr 20 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:java "-Dexec.classpathScope=test" $main "-Dexec.args=123 grounded 20 2 --confirm-synthetic-staging"
 ```
 
 Start with the small OCR sanity run. OCR uses deterministic routing; grounded mode makes paid provider calls.
+The runner uses Java's `HttpClient` and `CookieManager` for the session, a fixed-size `ExecutorService` for
+concurrency, and `System.nanoTime()` for elapsed time. It does not launch a browser or run Cucumber.
 Each command runs one serial phase then one concurrent phase. The runner caps concurrency at four and samples at
 40 per phase, stops after a wave containing an unexpected result, and does not retry measured requests.
 It creates one disposable conversation per sample, deletes only those conversations, and logs out the test account.

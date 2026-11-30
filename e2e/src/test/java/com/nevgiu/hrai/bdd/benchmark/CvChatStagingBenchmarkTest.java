@@ -1,0 +1,27 @@
+package com.nevgiu.hrai.bdd.benchmark;
+
+import org.junit.jupiter.api.Test;
+
+import java.util.List;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
+
+class CvChatStagingBenchmarkTest {
+    @Test
+    void computesNearestRankFromSuccessfulSamples() {
+        var samples = List.of(1.0, 2.0, 3.0, 4.0);
+        assertThat(CvChatStagingBenchmark.percentile(samples, .50)).isEqualTo(2.0);
+        assertThat(CvChatStagingBenchmark.percentile(samples, .99)).isEqualTo(4.0);
+        assertThat(CvChatStagingBenchmark.percentile(List.of(), .95)).isNull();
+    }
+
+    @Test
+    void rejectsMissingConfirmationAndExcessConcurrencyBeforeMakingRequests() {
+        assertThatThrownBy(() -> CvChatStagingBenchmark.main(new String[]{"123", "ocr", "2", "2"}))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("--confirm-synthetic-staging");
+        assertThatThrownBy(() -> CvChatStagingBenchmark.main(
+                new String[]{"123", "ocr", "2", "5", "--confirm-synthetic-staging"}))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("2–4 workers");
+    }
+}

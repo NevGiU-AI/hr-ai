@@ -1,0 +1,205 @@
+package com.nevgiu.hrai.bdd.benchmark;
+
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+
+import java.io.IOException;
+import java.net.CookieManager;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpTimeoutException;
+import java.time.Duration;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.TreeMap;
+import java.util.UUID;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+
+/** Opt-in HTTP benchmark, run explicitly through Maven rather than as a Cucumber scenario. */
+public final class CvChatStagingBenchmark {
+    private static final String API = "https://staging-api.hr.nevgiuai.com/api";
+    private static final String CHATS = "/chat/conversations";
+    private static final ObjectMapper JSON = new ObjectMapper();
+    private final HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager())
+            .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(15)).build();
+    private String csrf;
+
+    public static void main(String[] args) {
+        try {
+            // Parse before opening a session. There is deliberately no configurable target URL.
+            if (args.length != 5 || !"--confirm-synthetic-staging".equals(args[4])) {
+                throw new BenchmarkFailure("Expected: <candidate-id> <ocr|grounded> <samples> <concurrency>"
+                        + " --confirm-synthetic-staging");
+            }
+            long candidateId = Long.parseLong(args[0]);
+            String mode = args[1];
+            int samples = Integer.parseInt(args[2]);
+            int concurrency = Integer.parseInt(args[3]);
+            if (candidateId < 1 || !List.of("ocr", "grounded").contains(mode)
+                    || samples < 1 || samples > 40 || concurrency < 2 || concurrency > 4) {
+                throw new BenchmarkFailure("Use a positive candidate ID, ocr or grounded, 1–40 samples and 2–4 workers.");
+            }
+            var benchmark = new CvChatStagingBenchmark();
+            try (var client = benchmark.client) {
+                benchmark.run(candidateId, mode, samples, concurrency);
+            }
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException("Benchmark interrupted.");
+        } catch (BenchmarkFailure failure) {
+            throw new IllegalStateException(failure.getMessage());
+        } catch (Exception failure) {
+            // Do not include response bodies, credentials, or fixture data in Maven's exception output.
+            throw new IllegalStateException("Invalid benchmark arguments or staging setup response.");
+        }
+    }
+
+    private void run(long candidateId, String mode, int samples, int concurrency) throws Exception {
+        boolean ocr = mode.equals("ocr");
+        String question = ocr ? "Was this CV processed with OCR?" : required("BDD_CANDIDATE_QUESTION");
+        var credentials = Map.of("email", required("BDD_RECRUITER_EMAIL"),
+                "password", required("BDD_RECRUITER_PASSWORD"));
+        refreshCsrf();
+        requireStatus(request("POST", "/auth/login", credentials), 200);
+        try {
+            refreshCsrf();
+            JsonNode roles = body(requireStatus(request("GET", "/auth/me", null), 200)).path("roles");
+            boolean recruiter = false;
+            for (JsonNode role : roles) {
+                recruiter |= "RECRUITER".equals(role.asString());
+            }
+            if (!recruiter) throw new BenchmarkFailure("Use a dedicated staging recruiter account.");
+            String kind = ocr ? "TOOL_STATUS" : "ANSWER";
+            System.out.println(JSON.writeValueAsString(Map.of("mode", mode, "expected_kind", kind)));
+            if (!phase(candidateId, question, kind, samples, 1)
+                    || !phase(candidateId, question, kind, samples, concurrency)) {
+                throw new BenchmarkFailure("Benchmark stopped after a wave with unexpected results.");
+            }
+        } finally {
+            try {
+                requireStatus(request("POST", "/auth/logout", null), 204);
+            } catch (IOException | BenchmarkFailure failure) {
+                System.err.println("Staging logout failed.");
+            }
+        }
+    }
+
+    private boolean phase(long candidateId, String question, String kind, int samples, int concurrency)
+            throws Exception {
+        Map<String, Integer> outcomes = new TreeMap<>();
+        List<Double> completed = new ArrayList<>();
+        long elapsed = 0;
+        try (var pool = Executors.newFixedThreadPool(concurrency)) {
+            for (int offset = 0; offset < samples; offset += concurrency) {
+                List<UUID> ids = new ArrayList<>();
+                try {
+                    // Each POST gets a fresh conversation; fixture creation and cleanup are outside the timed wave.
+                    for (int i = 0; i < Math.min(concurrency, samples - offset); i++) {
+                        var response = requireStatus(request("POST", CHATS,
+                                Map.of("candidateIds", List.of(candidateId))), 201);
+                        ids.add(UUID.fromString(body(response).path("id").asString()));
+                    }
+                    long started = System.nanoTime();
+                    List<Future<Sample>> pending = new ArrayList<>();
+                    for (UUID id : ids) pending.add(pool.submit(() -> measure(id, question, kind)));
+                    for (var future : pending) {
+                        Sample sample = future.get();
+                        outcomes.merge(sample.outcome(), 1, Integer::sum);
+                        if (sample.outcome().equals("ok")) completed.add(sample.ms());
+                    }
+                    elapsed += System.nanoTime() - started;
+                } finally {
+                    boolean cleanupFailed = false;
+                    for (UUID id : ids) {
+                        try {
+                            requireStatus(request("DELETE", CHATS + "/" + id, null), 204);
+                        } catch (IOException | BenchmarkFailure failure) {
+                            cleanupFailed = true;
+                        }
+                    }
+                    if (cleanupFailed) throw new BenchmarkFailure("Cleanup failed; check the test recruiter's recent chats.");
+                }
+                // Do not retry paid calls or amplify a staging failure.
+                if (outcomes.keySet().stream().anyMatch(outcome -> !outcome.equals("ok"))) break;
+            }
+        }
+        completed.sort(Double::compare);
+        Map<String, Object> summary = new TreeMap<>();
+        summary.put("concurrency", concurrency);
+        summary.put("planned", samples);
+        summary.put("attempted", outcomes.values().stream().mapToInt(Integer::intValue).sum());
+        summary.put("outcomes", outcomes);
+        summary.put("successful_requests_per_second", completed.size() * 1e9 / elapsed);
+        summary.put("p50_ms", percentile(completed, .50));
+        summary.put("p95_ms", percentile(completed, .95));
+        summary.put("p99_ms", percentile(completed, .99));
+        System.out.println(JSON.writeValueAsString(summary));
+        return completed.size() == samples;
+    }
+
+    private Sample measure(UUID id, String question, String kind) throws InterruptedException {
+        long started = System.nanoTime();
+        String outcome;
+        try {
+            var response = request("POST", CHATS + "/" + id + "/messages", Map.of("message", question));
+            outcome = response.statusCode() != 200 ? "http_" + response.statusCode()
+                    : kind.equals(body(response).path("kind").asString()) ? "ok" : "unexpected_reply";
+        } catch (HttpTimeoutException failure) {
+            outcome = "client_timeout";
+        } catch (IOException failure) {
+            outcome = "transport_error";
+        } catch (RuntimeException failure) {
+            outcome = "unexpected_reply";
+        }
+        return new Sample(outcome, (System.nanoTime() - started) / 1e6);
+    }
+
+    static Double percentile(List<Double> sorted, double fraction) {
+        return sorted.isEmpty() ? null : sorted.get((int) Math.ceil(sorted.size() * fraction) - 1);
+    }
+
+    private void refreshCsrf() throws Exception {
+        csrf = body(requireStatus(request("GET", "/auth/csrf", null), 200)).path("token").asString();
+        if (csrf == null || csrf.isBlank()) throw new BenchmarkFailure("Missing staging CSRF token.");
+    }
+
+    private HttpResponse<String> request(String method, String path, Map<String, ?> payload)
+            throws IOException, InterruptedException {
+        var builder = HttpRequest.newBuilder(URI.create(API + path)).timeout(Duration.ofSeconds(75))
+                .header("Accept", "application/json");
+        if (!method.equals("GET")) builder.header("X-XSRF-TOKEN", csrf);
+        if (payload != null) builder.header("Content-Type", "application/json");
+        builder.method(method, payload == null ? HttpRequest.BodyPublishers.noBody()
+                : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload)));
+        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    }
+
+    private static JsonNode body(HttpResponse<String> response) {
+        return JSON.readTree(response.body());
+    }
+
+    private static HttpResponse<String> requireStatus(HttpResponse<String> response, int expected)
+            throws BenchmarkFailure {
+        if (response.statusCode() != expected) {
+            throw new BenchmarkFailure("Expected HTTP " + expected + "; received " + response.statusCode() + ".");
+        }
+        return response;
+    }
+
+    private static String required(String key) throws BenchmarkFailure {
+        String value = System.getenv(key);
+        if (value == null || value.isBlank()) throw new BenchmarkFailure("Missing environment variable: " + key);
+        return value;
+    }
+
+    private record Sample(String outcome, double ms) {}
+
+    private static final class BenchmarkFailure extends Exception {
+        BenchmarkFailure(String message) { super(message); }
+    }
+}

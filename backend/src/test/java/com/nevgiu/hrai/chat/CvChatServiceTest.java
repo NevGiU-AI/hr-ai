@@ -75,7 +75,7 @@ class CvChatServiceTest {
         assertThat(stageCount("retrieval", "completed")).isZero();
         assertThat(stageCount("generation", "completed")).isZero();
         assertThat(stageCount("generation", "failed")).isZero();
-        assertThat(metrics.getMeters()).hasSize(6).allSatisfy(meter ->
+        assertThat(metrics.getMeters()).hasSize(CvChatStageTimers.Stage.values().length * 2).allSatisfy(meter ->
                 assertThat(meter.getId().getTags()).extracting(tag -> tag.getKey())
                         .containsExactlyInAnyOrder("stage", "outcome"));
         verifyNoInteractions(model);

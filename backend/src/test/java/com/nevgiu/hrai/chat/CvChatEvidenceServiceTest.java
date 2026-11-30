@@ -1,5 +1,7 @@
 package com.nevgiu.hrai.chat;
 
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 import com.nevgiu.hrai.candidate.CandidateRepository;
 import com.nevgiu.hrai.candidate.Candidate;
 import com.nevgiu.hrai.candidate.CvDocument;
@@ -28,8 +30,10 @@ class CvChatEvidenceServiceTest {
     private final CvDocumentPageRepository pages = mock(CvDocumentPageRepository.class);
     private final CvSemanticSearchService semanticSearch = mock(CvSemanticSearchService.class);
     private final CvChatRetrievalQueryNormalizer retrievalQueryNormalizer = mock(CvChatRetrievalQueryNormalizer.class);
+    private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+    private final CvChatStageTimers stageTimers = new CvChatStageTimers(metrics);
     private final CvChatEvidenceService service = new CvChatEvidenceService(candidates, documents, pages, semanticSearch,
-            retrievalQueryNormalizer, new CvChatProperties(10, 1200, false, 6, 0.35));
+            retrievalQueryNormalizer, new CvChatProperties(10, 1200, false, 6, 0.35), stageTimers);
 
     @Test
     void buildsBoundedNativeEvidenceForTheAuthorizedCandidate() {
@@ -107,7 +111,7 @@ class CvChatEvidenceServiceTest {
                 match(7L, 11L, 1, "obsolete document", 0.95),
                 match(8L, 12L, 1, "wrong candidate", 0.99)));
         CvChatEvidenceService semanticService = new CvChatEvidenceService(candidates, documents, pages, semanticSearch,
-                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35));
+                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35), stageTimers);
 
         List<CvChatEvidence> evidence = semanticService.find(7L, "expérience Java", "tenant-a");
 
@@ -115,6 +119,8 @@ class CvChatEvidenceServiceTest {
                 "CV-12-P2", 7L, 12L, 2, "Ada Lovelace", "Java and Spring Boot PostgreSQL"));
         verify(semanticSearch).search("tenant-a", "expérience Java", List.of(7L), 6);
         verify(semanticSearch).search("tenant-a", "Java experience", List.of(7L), 6);
+        assertThat(stageCount("query_normalization", "completed")).isEqualTo(1);
+        assertThat(stageCount("vector_lookup", "completed")).isEqualTo(2);
         verify(pages, never()).findAllByDocumentIdOrderByPageNumber(12L);
     }
 
@@ -131,7 +137,7 @@ class CvChatEvidenceServiceTest {
         when(semanticSearch.search("tenant-a", "Kubernetes", List.of(7L), 6))
                 .thenReturn(List.of(match(7L, 12L, null, "unrelated", 0.20)));
         CvChatEvidenceService semanticService = new CvChatEvidenceService(candidates, documents, pages, semanticSearch,
-                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35));
+                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35), stageTimers);
 
         assertThat(semanticService.find(7L, "Kubernetes", "tenant-a")).isEmpty();
     }
@@ -150,7 +156,7 @@ class CvChatEvidenceServiceTest {
         when(semanticSearch.search("tenant-a", "expérience Java", List.of(7L), 6))
                 .thenReturn(List.of(match(7L, 12L, 2, "Java evidence", 0.82)));
         CvChatEvidenceService semanticService = new CvChatEvidenceService(candidates, documents, pages, semanticSearch,
-                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35));
+                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35), stageTimers);
 
         assertThat(semanticService.find(7L, "expérience Java", "tenant-a"))
                 .singleElement().extracting(CvChatEvidence::excerpt).isEqualTo("Java evidence");
@@ -172,10 +178,16 @@ class CvChatEvidenceServiceTest {
         when(semanticSearch.search("tenant-a", "Java experience", List.of(7L), 6))
                 .thenThrow(new IllegalStateException("provider detail"));
         CvChatEvidenceService semanticService = new CvChatEvidenceService(candidates, documents, pages, semanticSearch,
-                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35));
+                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35), stageTimers);
 
         assertThat(semanticService.find(7L, "expérience Java", "tenant-a"))
                 .singleElement().extracting(CvChatEvidence::excerpt).isEqualTo("Java evidence");
+        assertThat(stageCount("vector_lookup", "completed")).isEqualTo(1);
+        assertThat(stageCount("vector_lookup", "failed")).isEqualTo(1);
+    }
+
+    private long stageCount(String stage, String outcome) {
+        return metrics.get(CvChatStageTimers.METRIC).tags("stage", stage, "outcome", outcome).timer().count();
     }
 
     @Test
@@ -190,7 +202,7 @@ class CvChatEvidenceServiceTest {
         when(semanticSearch.search("tenant-a", "Java", List.of(7L), 6))
                 .thenThrow(new IllegalStateException("sensitive provider or database detail"));
         CvChatEvidenceService semanticService = new CvChatEvidenceService(candidates, documents, pages, semanticSearch,
-                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35));
+                retrievalQueryNormalizer, new CvChatProperties(10, 1200, true, 6, 0.35), stageTimers);
 
         assertThatThrownBy(() -> semanticService.find(7L, "Java", "tenant-a"))
                 .isInstanceOf(CvChatException.class)

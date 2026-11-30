@@ -8,13 +8,14 @@ import java.util.EnumMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** Timings for single-candidate chat. Only fixed application-owned values become metric labels. */
+/** CV chat timings. Only fixed application-owned values become metric labels. */
 @Component
 public class CvChatStageTimers {
     static final String METRIC = "hr.ai.cv.chat.stage";
 
     enum Stage {
-        POLICY("policy"), RETRIEVAL("retrieval"), GENERATION("generation");
+        POLICY("policy"), RETRIEVAL("retrieval"), GENERATION("generation"),
+        QUERY_NORMALIZATION("query_normalization"), VECTOR_LOOKUP("vector_lookup");
 
         private final String label;
 
@@ -51,7 +52,7 @@ public class CvChatStageTimers {
 
     private Timer register(Stage stage, String outcome) {
         return Timer.builder(METRIC)
-                .description("Single-candidate CV chat stage duration")
+                .description("CV chat stage duration")
                 .tags("stage", stage.label, "outcome", outcome)
                 .register(registry);
     }

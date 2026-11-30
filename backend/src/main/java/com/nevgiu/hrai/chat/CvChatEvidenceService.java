@@ -30,16 +30,19 @@ class CvChatEvidenceService {
     private final CvSemanticSearchService semanticSearch;
     private final CvChatRetrievalQueryNormalizer retrievalQueryNormalizer;
     private final CvChatProperties properties;
+    private final CvChatStageTimers stageTimers;
 
     CvChatEvidenceService(CandidateRepository candidates, CvDocumentRepository documents,
                           CvDocumentPageRepository pages, CvSemanticSearchService semanticSearch,
-                          CvChatRetrievalQueryNormalizer retrievalQueryNormalizer, CvChatProperties properties) {
+                          CvChatRetrievalQueryNormalizer retrievalQueryNormalizer, CvChatProperties properties,
+                          CvChatStageTimers stageTimers) {
         this.candidates = candidates;
         this.documents = documents;
         this.pages = pages;
         this.semanticSearch = semanticSearch;
         this.retrievalQueryNormalizer = retrievalQueryNormalizer;
         this.properties = properties;
+        this.stageTimers = stageTimers;
     }
 
     /**
@@ -115,14 +118,12 @@ class CvChatEvidenceService {
         try {
             // Candidate ownership was verified above. Passing only that verified ID narrows the mandatory tenant
             // filter and prevents either recruiter text or model output from selecting a broader search scope.
-            List<CvSemanticMatch> originalMatches = semanticSearch.search(organizationId, queries.getFirst(),
-                    List.of(candidate.getId()), properties.semanticMaxMatches());
+            List<CvSemanticMatch> originalMatches = timedVectorLookup(organizationId, queries.getFirst(), candidate.getId());
             if (queries.size() == 1) {
                 matches = originalMatches;
             } else {
                 try {
-                    List<CvSemanticMatch> normalizedMatches = semanticSearch.search(organizationId, queries.get(1),
-                            List.of(candidate.getId()), properties.semanticMaxMatches());
+                    List<CvSemanticMatch> normalizedMatches = timedVectorLookup(organizationId, queries.get(1), candidate.getId());
                     matches = java.util.stream.Stream.concat(originalMatches.stream(), normalizedMatches.stream())
                             .toList();
                 } catch (RuntimeException normalizedSearchFailure) {
@@ -180,7 +181,8 @@ class CvChatEvidenceService {
         try {
             // The original question remains the answer-model input. This separate English query improves multilingual
             // embedding recall without allowing provider output to select a tenant, candidate, or document.
-            normalizedRetrievalQuery = retrievalQueryNormalizer.normalize(question);
+            normalizedRetrievalQuery = stageTimers.measure(CvChatStageTimers.Stage.QUERY_NORMALIZATION,
+                    () -> retrievalQueryNormalizer.normalize(question));
         } catch (RuntimeException normalizationFailure) {
             // Normalization is an availability optimization, not an authorization boundary. The policy-approved
             // original question remains a safe fallback when the additional provider call is unavailable.
@@ -195,6 +197,12 @@ class CvChatEvidenceService {
         }
         // Original wording retains language-specific signal; the normalized English query adds cross-language recall.
         return List.of(question, normalizedRetrievalQuery.trim());
+    }
+
+    private List<CvSemanticMatch> timedVectorLookup(String organizationId, String query, Long candidateId) {
+        // PgVectorStore embeds the search text internally; this duration includes embedding and vector search.
+        return stageTimers.measure(CvChatStageTimers.Stage.VECTOR_LOOKUP,
+                () -> semanticSearch.search(organizationId, query, List.of(candidateId), properties.semanticMaxMatches()));
     }
 
     /** Identifies the same stored chunk across original and normalized-query result sets without logging its content. */

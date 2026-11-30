@@ -642,7 +642,11 @@ focused production checks, and recorded acceptance before the next dependent sli
    answer generation. Record success and failure timings with fixed labels, without changing chat behavior or exposing
    a new metrics endpoint. The initial `hr.ai.cv.chat.stage` timer uses only `stage` and `outcome` labels.
    A stage that returns normally counts as completed even if chat ultimately refuses or finds insufficient evidence;
-   a thrown failure counts as failed, and unreached stages are not timed. Then break down retrieval into normalization, embedding, and search, and extend coverage
+   a thrown failure counts as failed, and unreached stages are not timed. Candidate evidence retrieval also records
+   `query_normalization` and `vector_lookup`. Each original or normalized vector lookup is timed separately;
+   the duration includes Spring AI query embedding and vector search, not database time alone. These durations
+   are nested within retrieval on the single-candidate path. Isolate embedding and database timings in a follow-up
+   without changing the search path. Extend coverage
    to comparison, discovery, and operational tools. Use synthetic staging fixtures to establish serial and concurrent
    baselines before tuning thresholds or defining release targets. Keep the two-organization browser validation
    deferred until after the job-fit grounding correction.

@@ -18,8 +18,10 @@ mvn -B -ntp test-compile exec:java "-Dexec.classpathScope=test" $main "-Dexec.ar
 ```
 
 Start with the small OCR sanity run. OCR uses deterministic routing; grounded mode makes paid provider calls.
-The runner uses Java's `HttpClient` and `CookieManager` for the session, a fixed-size `ExecutorService` for
-concurrency, and `System.nanoTime()` for elapsed time. It does not launch a browser or run Cucumber.
+The runner uses Spring Framework's synchronous `RestClient` over Java's `HttpClient` and `CookieManager`.
+`exchange()` preserves HTTP status codes for reporting separately from transport failures. A fixed-size
+`ExecutorService` bounds concurrency, and `System.nanoTime()` measures elapsed time. No Spring Boot
+application context, browser, or Cucumber run is needed.
 Each command runs one serial phase then one concurrent phase. The runner caps concurrency at four and samples at
 40 per phase, stops after a wave containing an unexpected result, and does not retry measured requests.
 It creates one disposable conversation per sample, deletes only those conversations, and logs out the test account.

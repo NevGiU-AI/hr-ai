@@ -3,17 +3,20 @@ package com.nevgiu.hrai.bdd.benchmark;
 import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.ObjectMapper;
 
-import java.io.IOException;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.http.client.JdkClientHttpRequestFactory;
+import org.springframework.web.client.ResourceAccessException;
+import org.springframework.web.client.RestClient;
+
 import java.net.CookieManager;
+import java.net.SocketTimeoutException;
 import java.net.URI;
 import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
@@ -29,7 +32,14 @@ public final class CvChatStagingBenchmark {
     // Refuse redirects so credentials and CSRF headers are never forwarded to another destination.
     private final HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager())
             .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(15)).build();
+    private final RestClient restClient = createRestClient(client);
     private String csrf;
+
+    private static RestClient createRestClient(HttpClient transport) {
+        var factory = new JdkClientHttpRequestFactory(transport);
+        factory.setReadTimeout(Duration.ofSeconds(75));
+        return RestClient.builder().requestFactory(factory).build();
+    }
 
     public static void main(String[] args) {
         try {
@@ -86,7 +96,7 @@ public final class CvChatStagingBenchmark {
         } finally {
             try {
                 requireStatus(request("POST", "/auth/logout", null), 204);
-            } catch (IOException | BenchmarkFailure failure) {
+            } catch (ResourceAccessException | BenchmarkFailure failure) {
                 System.err.println("Staging logout failed.");
             }
         }
@@ -126,7 +136,7 @@ public final class CvChatStagingBenchmark {
                     for (UUID id : ids) {
                         try {
                             requireStatus(request("DELETE", CHATS + "/" + id, null), 204);
-                        } catch (IOException | BenchmarkFailure failure) {
+                        } catch (ResourceAccessException | BenchmarkFailure failure) {
                             cleanupFailed = true;
                         }
                     }
@@ -159,10 +169,10 @@ public final class CvChatStagingBenchmark {
             // HTTP 200 alone is not success: a controlled refusal, for example, is not a grounded answer.
             outcome = response.statusCode() != 200 ? "http_" + response.statusCode()
                     : kind.equals(body(response).path("kind").asString()) ? "ok" : "unexpected_reply";
-        } catch (HttpTimeoutException failure) {
-            outcome = "client_timeout";
-        } catch (IOException failure) {
-            outcome = "transport_error";
+        } catch (ResourceAccessException failure) {
+            outcome = failure.contains(HttpTimeoutException.class)
+                    || failure.contains(SocketTimeoutException.class)
+                    ? "client_timeout" : "transport_error";
         } catch (RuntimeException failure) {
             outcome = "unexpected_reply";
         }
@@ -179,22 +189,29 @@ public final class CvChatStagingBenchmark {
         if (csrf == null || csrf.isBlank()) throw new BenchmarkFailure("Missing staging CSRF token.");
     }
 
-    private HttpResponse<String> request(String method, String path, Map<String, ?> payload)
-            throws IOException, InterruptedException {
-        var builder = HttpRequest.newBuilder(URI.create(API + path)).timeout(Duration.ofSeconds(75))
-                .header("Accept", "application/json");
-        if (!method.equals("GET")) builder.header("X-XSRF-TOKEN", csrf);
-        if (payload != null) builder.header("Content-Type", "application/json");
-        builder.method(method, payload == null ? HttpRequest.BodyPublishers.noBody()
-                : HttpRequest.BodyPublishers.ofString(JSON.writeValueAsString(payload)));
-        return client.send(builder.build(), HttpResponse.BodyHandlers.ofString());
+    private Reply request(String method, String path, Map<String, ?> payload) throws InterruptedException {
+        var request = restClient.method(HttpMethod.valueOf(method)).uri(URI.create(API + path))
+                .accept(MediaType.APPLICATION_JSON);
+        if (!method.equals("GET")) request.header("X-XSRF-TOKEN", csrf);
+        if (payload != null) request.contentType(MediaType.APPLICATION_JSON).body(JSON.writeValueAsString(payload));
+        try {
+            // exchange preserves non-2xx status codes for the benchmark instead of treating them as transport errors.
+            return request.exchange((outgoing, response) -> new Reply(response.getStatusCode().value(),
+                    response.getStatusCode().is2xxSuccessful() ? response.bodyTo(String.class) : null));
+        } catch (ResourceAccessException failure) {
+            if (Thread.currentThread().isInterrupted() || failure.contains(InterruptedException.class)) {
+                Thread.currentThread().interrupt();
+                throw new InterruptedException();
+            }
+            throw failure;
+        }
     }
 
-    private static JsonNode body(HttpResponse<String> response) {
+    private static JsonNode body(Reply response) {
         return JSON.readTree(response.body());
     }
 
-    private static HttpResponse<String> requireStatus(HttpResponse<String> response, int expected)
+    private static Reply requireStatus(Reply response, int expected)
             throws BenchmarkFailure {
         if (response.statusCode() != expected) {
             throw new BenchmarkFailure("Expected HTTP " + expected + "; received " + response.statusCode() + ".");
@@ -209,6 +226,7 @@ public final class CvChatStagingBenchmark {
     }
 
     private record Sample(String outcome, double ms) {}
+    private record Reply(int statusCode, String body) {}
 
     private static final class BenchmarkFailure extends Exception {
         BenchmarkFailure(String message) { super(message); }

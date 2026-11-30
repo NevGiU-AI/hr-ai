@@ -1,0 +1,38 @@
+# CV-chat staging performance baseline
+
+Use a quiet staging window, a dedicated test recruiter, and a synthetic, processed, indexed CV. Confirm the deployed
+revision and backend health before testing. Do not run alongside protected BDD using the same account or during a
+deployment. Record the revision, UTC window, fixture type, requested mode, sample count, and concurrency with results.
+
+## Run
+
+Requires Python 3 and the existing `BDD_RECRUITER_EMAIL` and `BDD_RECRUITER_PASSWORD` environment variables.
+Grounded mode also reads `BDD_CANDIDATE_QUESTION`, which must reliably return a cited answer for the synthetic fixture.
+The runner only targets the staging API. From the repository root, replace `123` with the synthetic candidate ID:
+
+```powershell
+python deploy/cv-chat-staging-benchmark.py --candidate-id 123 --mode ocr --samples 2 --concurrency 2 --confirm-synthetic-staging
+python deploy/cv-chat-staging-benchmark.py --candidate-id 123 --mode ocr --samples 20 --concurrency 2 --confirm-synthetic-staging
+python deploy/cv-chat-staging-benchmark.py --candidate-id 123 --mode grounded --samples 20 --concurrency 2 --confirm-synthetic-staging
+```
+
+Start with the small OCR sanity run. OCR uses deterministic routing; grounded mode makes paid provider calls.
+Each command runs one serial phase then one concurrent phase. The runner caps concurrency at four and samples at
+40 per phase, stops after a wave containing an unexpected result, and does not retry measured requests.
+It creates one disposable conversation per sample, deletes only those conversations, and logs out the test account.
+Do not paste credentials, response payloads, recruiter questions, or CV evidence into acceptance notes.
+
+## Interpret
+
+- Latency is client-observed message POST time, including network and response parsing but excluding login, setup,
+  and cleanup. p50/p95/p99 use nearest rank over successful outcomes only; on 20 samples, p99 is the maximum and
+  is not a reliable tail-latency target. Compare outcomes and attempted counts as well as percentiles.
+- Successful requests per second divides success count by the sum of timed wave durations. This excludes the gaps
+  for setup and cleanup and is not a sustained-throughput claim. HTTP 504 and client timeout are reported separately.
+- This runner does not collect application metrics, change what Actuator exposes, or enable a PostgreSQL extension.
+  For stage timing, verify the existing Micrometer timers through a private collection path. For the isolated
+  embedding/database check, use Spring AI embedding observations and server-side execution counters if available;
+  do not derive database percentiles by subtracting aggregate embedding percentiles from lookup percentiles.
+
+This is the first baseline slice, not a capacity test or production gate. Comparison, discovery, additional
+operational workflows, and private stage-metric collection are follow-up work.

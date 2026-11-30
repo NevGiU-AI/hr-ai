@@ -645,8 +645,13 @@ focused production checks, and recorded acceptance before the next dependent sli
    a thrown failure counts as failed, and unreached stages are not timed. Candidate evidence retrieval also records
    `query_normalization` and `vector_lookup`. Each original or normalized vector lookup is timed separately;
    the duration includes Spring AI query embedding and vector search, not database time alone. These durations
-   are nested within retrieval on the single-candidate path. Isolate embedding and database timings in a follow-up
-   without changing the search path. Extend coverage
+   are nested within retrieval on the single-candidate path. The pinned Spring AI 2.0.2 PgVectorStore embeds
+   the query and runs the JDBC query inside one search call. Keep that path unchanged. During the synthetic
+   baseline, verify Spring AI's native embedding observations with unrelated indexing traffic excluded, and
+   evaluate PostgreSQL statement execution counters in an isolated database for the database-side measurement.
+   Report statement execution separately from JDBC round-trip time; do not subtract aggregated percentiles
+   or label the vector-store observation as SQL-only. Do not enable payload capture or export SQL text.
+   Extend coverage
    to comparison, discovery, and operational tools. Use synthetic staging fixtures to establish serial and concurrent
    baselines before tuning thresholds or defining release targets. Keep the two-organization browser validation
    deferred until after the job-fit grounding correction.

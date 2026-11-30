@@ -2,6 +2,7 @@ package com.nevgiu.hrai.chat.memory;
 
 import com.nevgiu.hrai.candidate.CandidateIdentity;
 import com.nevgiu.hrai.chat.CvChatException;
+import com.nevgiu.hrai.chat.CvChatStageTimers;
 import com.nevgiu.hrai.chat.tool.CurrentDocumentStatus;
 import com.nevgiu.hrai.chat.tool.CvChatDocumentToolState;
 import com.nevgiu.hrai.chat.tool.CvChatEvaluationToolState;
@@ -35,19 +36,27 @@ class CvChatDocumentToolService {
     private final CvChatDocumentToolState state;
     private final CvChatEvaluationToolState evaluationState;
     private final CvChatDocumentToolModel model;
+    private final CvChatStageTimers stageTimers;
 
     CvChatDocumentToolService(CvChatToolScope toolScope, CvChatReadToolRegistry toolRegistry, CvChatReadTools readTools,
                               CvChatDocumentToolState state, CvChatEvaluationToolState evaluationState,
-                              CvChatDocumentToolModel model) {
+                              CvChatDocumentToolModel model, CvChatStageTimers stageTimers) {
         this.toolScope = toolScope;
         this.toolRegistry = toolRegistry;
         this.readTools = readTools;
         this.state = state;
         this.evaluationState = evaluationState;
         this.model = model;
+        this.stageTimers = stageTimers;
     }
 
     Optional<String> answer(String message, List<CandidateIdentity> candidates) {
+        // Includes the routing decision, even when the result delegates the turn to grounded chat.
+        return stageTimers.measure(CvChatStageTimers.Stage.OPERATIONAL_ROUTING,
+                () -> routeOperationalQuestion(message, candidates));
+    }
+
+    private Optional<String> routeOperationalQuestion(String message, List<CandidateIdentity> candidates) {
         List<Long> candidateIds = candidates.stream().map(CandidateIdentity::id).toList();
         // Conversation scope has already been reauthorized from the database. Reinstall it in this request-local tool
         // boundary because a model-generated tool argument is never authorization by itself.

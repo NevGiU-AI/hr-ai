@@ -43,6 +43,7 @@ public class CvChatToolOrchestrationService {
     private final CvChatToolScope toolScope;
     private final CvChatToolPlanningState planningState;
     private final CvChatToolOrchestrationModel model;
+    private final CvChatStageTimers stageTimers;
 
     CvChatToolOrchestrationService(CvChatEvidenceService evidenceService,
                                    CvChatQuestionPolicy questionPolicy, JobRepository jobs,
@@ -50,7 +51,7 @@ public class CvChatToolOrchestrationService {
                                    CvChatCandidateReferenceExtractor referenceExtractor,
                                    CvChatReadTools readTools, CvChatReadToolRegistry toolRegistry,
                                    CvChatToolScope toolScope, CvChatToolPlanningState planningState,
-                                   CvChatToolOrchestrationModel model) {
+                                   CvChatToolOrchestrationModel model, CvChatStageTimers stageTimers) {
         this.evidenceService = evidenceService;
         this.questionPolicy = questionPolicy;
         this.referenceExtractor = referenceExtractor;
@@ -61,6 +62,7 @@ public class CvChatToolOrchestrationService {
         this.toolScope = toolScope;
         this.planningState = planningState;
         this.model = model;
+        this.stageTimers = stageTimers;
     }
 
     public CvChatToolDiscoveryResponse discover(String message) {
@@ -75,6 +77,11 @@ public class CvChatToolOrchestrationService {
      * confirmation. The provider may normalize the retrieval query but cannot choose a tenant or candidate ID.
      */
     public CvChatOrganizationDiscoveryResponse discoverOrganization(String message) {
+        return stageTimers.measure(CvChatStageTimers.Stage.ORGANIZATION_DISCOVERY,
+                () -> discoverOrganizationWithinScope(message));
+    }
+
+    private CvChatOrganizationDiscoveryResponse discoverOrganizationWithinScope(String message) {
         String normalizedMessage = requireMessage(message);
         CvChatQuestionPolicyResult policyResult;
         try {

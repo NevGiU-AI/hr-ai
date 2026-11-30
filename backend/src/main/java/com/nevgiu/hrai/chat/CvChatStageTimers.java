@@ -13,9 +13,12 @@ import java.util.function.Supplier;
 public class CvChatStageTimers {
     static final String METRIC = "hr.ai.cv.chat.stage";
 
-    enum Stage {
+    public enum Stage {
         POLICY("policy"), RETRIEVAL("retrieval"), GENERATION("generation"),
-        QUERY_NORMALIZATION("query_normalization"), VECTOR_LOOKUP("vector_lookup");
+        QUERY_NORMALIZATION("query_normalization"), VECTOR_LOOKUP("vector_lookup"),
+        COMPARISON("comparison"), ORGANIZATION_DISCOVERY("organization_discovery"),
+        OPERATIONAL_ROUTING("operational_routing"), TOOL_PERMIT_WAIT("tool_permit_wait"),
+        TOOL_EXECUTION("tool_execution");
 
         private final String label;
 
@@ -36,7 +39,7 @@ public class CvChatStageTimers {
         }
     }
 
-    <T> T measure(Stage stage, Supplier<T> operation) {
+    public <T> T measure(Stage stage, Supplier<T> operation) {
         Outcomes outcomes = timers.get(stage);
         Timer.Sample sample = Timer.start(registry);
         Timer timer = outcomes.failed();

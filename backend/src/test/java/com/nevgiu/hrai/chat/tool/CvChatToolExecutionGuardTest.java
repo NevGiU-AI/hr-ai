@@ -1,5 +1,8 @@
 package com.nevgiu.hrai.chat.tool;
 
+import com.nevgiu.hrai.chat.CvChatStageTimers;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
+
 import com.nevgiu.hrai.chat.CvChatException;
 import org.junit.jupiter.api.Test;
 
@@ -16,6 +19,12 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class CvChatToolExecutionGuardTest {
+    private final SimpleMeterRegistry metrics = new SimpleMeterRegistry();
+    private final CvChatStageTimers stageTimers = new CvChatStageTimers(metrics);
+
+    private long timerCount(String stage, String outcome) {
+        return metrics.get("hr.ai.cv.chat.stage").tags("stage", stage, "outcome", outcome).timer().count();
+    }
 
     @Test
     void rejectsCallsBeyondThePerRequestLimit() {
@@ -52,7 +61,7 @@ class CvChatToolExecutionGuardTest {
 
     @Test
     void interruptsToolWorkThatExceedsTheReviewedTimeout() {
-        CvChatToolExecutor executor = new CvChatToolExecutor(Duration.ofMillis(20));
+        CvChatToolExecutor executor = new CvChatToolExecutor(Duration.ofMillis(20), stageTimers);
         try {
             assertThatThrownBy(() -> executor.execute(() -> {
                 try {
@@ -71,7 +80,7 @@ class CvChatToolExecutionGuardTest {
 
     @Test
     void preservesCallerInterruptionAsReviewedServiceUnavailable() {
-        CvChatToolExecutor executor = new CvChatToolExecutor(Duration.ofSeconds(5));
+        CvChatToolExecutor executor = new CvChatToolExecutor(Duration.ofSeconds(5), stageTimers);
         // A CountDownLatch is a one-use gate. Its initial count of one keeps the tool's virtual thread blocked in
         // await() until this test explicitly calls countDown(). This is more deterministic than sleeping: the tool
         // cannot finish before Future.get observes that the calling JUnit thread has been interrupted.
@@ -123,7 +132,7 @@ class CvChatToolExecutionGuardTest {
     @Test
     void rejectsSaturatedConcurrencyBeforeRunningMoreDownstreamWorkAndRecoversCapacity() throws Exception {
         CvChatToolExecutor executor = new CvChatToolExecutor(
-                Duration.ofSeconds(5), 1, Duration.ofMillis(20));
+                Duration.ofSeconds(5), 1, Duration.ofMillis(20), stageTimers);
         CountDownLatch firstActionStarted = new CountDownLatch(1);
         CountDownLatch releaseFirstAction = new CountDownLatch(1);
         AtomicReference<String> firstResult = new AtomicReference<>();
@@ -168,6 +177,10 @@ class CvChatToolExecutionGuardTest {
 
             // Completion returns the permit, so saturation is temporary rather than a permanent executor leak.
             assertThat(executor.execute(() -> "after-release")).isEqualTo("after-release");
+            assertThat(timerCount("tool_permit_wait", "completed")).isEqualTo(2);
+            assertThat(timerCount("tool_permit_wait", "failed")).isEqualTo(1);
+            assertThat(timerCount("tool_execution", "completed")).isEqualTo(2);
+            assertThat(timerCount("tool_execution", "failed")).isZero();
         } finally {
             releaseFirstAction.countDown();
             firstCaller.join();
@@ -178,7 +191,7 @@ class CvChatToolExecutionGuardTest {
     @Test
     void timedOutWorkKeepsItsPermitUntilTheUnderlyingActionActuallyExits() throws Exception {
         CvChatToolExecutor executor = new CvChatToolExecutor(
-                Duration.ofMillis(50), 1, Duration.ofMillis(20));
+                Duration.ofMillis(50), 1, Duration.ofMillis(20), stageTimers);
         CountDownLatch actionStarted = new CountDownLatch(1);
         CountDownLatch cancellationObserved = new CountDownLatch(1);
         CountDownLatch allowActionExit = new CountDownLatch(1);

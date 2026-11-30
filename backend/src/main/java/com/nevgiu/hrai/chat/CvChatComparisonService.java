@@ -29,12 +29,15 @@ public class CvChatComparisonService {
     private final CvChatComparisonModel model;
     private final JobRepository jobs;
 
+    private final CvChatStageTimers stageTimers;
+
     public CvChatComparisonService(CvChatEvidenceService evidenceService, CvChatQuestionPolicy questionPolicy,
-                                   CvChatComparisonModel model, JobRepository jobs) {
+                                   CvChatComparisonModel model, JobRepository jobs, CvChatStageTimers stageTimers) {
         this.evidenceService = evidenceService;
         this.questionPolicy = questionPolicy;
         this.model = model;
         this.jobs = jobs;
+        this.stageTimers = stageTimers;
     }
 
     public CvChatComparisonResponse compare(List<Long> requestedCandidateIds, String question, Long requestedJobId,
@@ -45,6 +48,13 @@ public class CvChatComparisonService {
     /** Uses history as conversational context only; every candidate and optional job is still reauthorized here. */
     public CvChatComparisonResponse compare(List<Long> requestedCandidateIds, String question, Long requestedJobId,
                                             String organizationId, List<Message> history) {
+        return stageTimers.measure(CvChatStageTimers.Stage.COMPARISON,
+                () -> compareWithinScope(requestedCandidateIds, question, requestedJobId, organizationId, history));
+    }
+
+    private CvChatComparisonResponse compareWithinScope(List<Long> requestedCandidateIds, String question,
+                                                        Long requestedJobId, String organizationId,
+                                                        List<Message> history) {
         List<Long> candidateIds = distinctIds(requestedCandidateIds);
         String normalizedQuestion = question.trim();
         String contextualQuestion = CvChatFollowUpContext.contextualQuestion(normalizedQuestion, history);

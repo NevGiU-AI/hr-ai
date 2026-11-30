@@ -651,8 +651,11 @@ focused production checks, and recorded acceptance before the next dependent sli
    evaluate PostgreSQL statement execution counters in an isolated database for the database-side measurement.
    Report statement execution separately from JDBC round-trip time; do not subtract aggregated percentiles
    or label the vector-store observation as SQL-only. Do not enable payload capture or export SQL text.
-   Extend coverage
-   to comparison, discovery, and operational tools. Use synthetic staging fixtures to establish serial and concurrent
+   The same metric times comparison, organization-wide discovery, and operational routing; a routing decision
+   to proceed with grounded chat still counts as a completed routing operation. Read-tool permit waiting and
+   worker execution have separate timers. Capacity rejection records a failed wait with no execution sample.
+   Worker execution measures actual work until exit, not the caller timeout; these nested durations are not additive
+   with the enclosing workflows. Use synthetic staging fixtures to establish serial and concurrent
    baselines before tuning thresholds or defining release targets. Keep the two-organization browser validation
    deferred until after the job-fit grounding correction.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone

@@ -89,7 +89,7 @@ class CvChatToolOrchestrationCallbackIntegrationTest {
             };
             CvChatToolOrchestrationService service = new CvChatToolOrchestrationService(evidence, policy, jobs,
                     new CvChatToolDiscoveryState(), mock(CvChatCandidateReferenceExtractor.class), tools, registry,
-                    scope, planningState, callbackDispatchingModel);
+                    scope, planningState, callbackDispatchingModel, new CvChatStageTimers(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
             CvChatToolOrchestrationOutcome outcome = service.planConfirmedScope(
                     "Compare the confirmed candidates for the selected job", List.of(1L, 2L, 3L, 4L, 5L), 21L,
@@ -380,9 +380,10 @@ class CvChatToolOrchestrationCallbackIntegrationTest {
     /** Constructs package-private executor collaborators reflectively so the test can exercise their real behavior. */
     private ExecutorFixture executorFixture() throws Exception {
         Class<?> executorType = Class.forName("com.nevgiu.hrai.chat.tool.CvChatToolExecutor");
-        Constructor<?> executorConstructor = executorType.getDeclaredConstructor(Duration.class);
+        Constructor<?> executorConstructor = executorType.getDeclaredConstructor(Duration.class, CvChatStageTimers.class);
         executorConstructor.setAccessible(true);
-        Object executor = executorConstructor.newInstance(Duration.ofSeconds(2));
+        Object executor = executorConstructor.newInstance(Duration.ofSeconds(2),
+                new CvChatStageTimers(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
         Constructor<CvChatToolExecutionGuard> guardConstructor =
                 CvChatToolExecutionGuard.class.getDeclaredConstructor(executorType);
         guardConstructor.setAccessible(true);

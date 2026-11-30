@@ -25,6 +25,8 @@ public final class CvChatStagingBenchmark {
     private static final String API = "https://staging-api.hr.nevgiuai.com/api";
     private static final String CHATS = "/chat/conversations";
     private static final ObjectMapper JSON = new ObjectMapper();
+    // Reuse one client and cookie jar across workers. They share the recruiter's session, not a conversation.
+    // Refuse redirects so credentials and CSRF headers are never forwarded to another destination.
     private final HttpClient client = HttpClient.newBuilder().cookieHandler(new CookieManager())
             .followRedirects(HttpClient.Redirect.NEVER).connectTimeout(Duration.ofSeconds(15)).build();
     private String csrf;
@@ -67,6 +69,7 @@ public final class CvChatStagingBenchmark {
         refreshCsrf();
         requireStatus(request("POST", "/auth/login", credentials), 200);
         try {
+            // Fetch the token for the authenticated session before submitting work. Workers only read it.
             refreshCsrf();
             JsonNode roles = body(requireStatus(request("GET", "/auth/me", null), 200)).path("roles");
             boolean recruiter = false;
@@ -94,6 +97,8 @@ public final class CvChatStagingBenchmark {
         Map<String, Integer> outcomes = new TreeMap<>();
         List<Double> completed = new ArrayList<>();
         long elapsed = 0;
+        // The pool bounds concurrent message POSTs. The calling thread prepares a wave, submits it, and joins
+        // every Future before deleting its conversations or creating the next wave.
         try (var pool = Executors.newFixedThreadPool(concurrency)) {
             for (int offset = 0; offset < samples; offset += concurrency) {
                 List<UUID> ids = new ArrayList<>();
@@ -104,6 +109,8 @@ public final class CvChatStagingBenchmark {
                                 Map.of("candidateIds", List.of(candidateId))), 201);
                         ids.add(UUID.fromString(body(response).path("id").asString()));
                     }
+                    // Wave time includes dispatch and waiting for the slowest request; per-request time starts
+                    // inside each worker. nanoTime is monotonic, so wall-clock adjustments do not affect either.
                     long started = System.nanoTime();
                     List<Future<Sample>> pending = new ArrayList<>();
                     for (UUID id : ids) pending.add(pool.submit(() -> measure(id, question, kind)));
@@ -114,6 +121,7 @@ public final class CvChatStagingBenchmark {
                     }
                     elapsed += System.nanoTime() - started;
                 } finally {
+                    // Delete only IDs returned by this run, including those created before a setup failure.
                     boolean cleanupFailed = false;
                     for (UUID id : ids) {
                         try {
@@ -134,6 +142,7 @@ public final class CvChatStagingBenchmark {
         summary.put("planned", samples);
         summary.put("attempted", outcomes.values().stream().mapToInt(Integer::intValue).sum());
         summary.put("outcomes", outcomes);
+        // This is throughput during the timed waves, not sustained throughput including setup and cleanup.
         summary.put("successful_requests_per_second", completed.size() * 1e9 / elapsed);
         summary.put("p50_ms", percentile(completed, .50));
         summary.put("p95_ms", percentile(completed, .95));
@@ -147,6 +156,7 @@ public final class CvChatStagingBenchmark {
         String outcome;
         try {
             var response = request("POST", CHATS + "/" + id + "/messages", Map.of("message", question));
+            // HTTP 200 alone is not success: a controlled refusal, for example, is not a grounded answer.
             outcome = response.statusCode() != 200 ? "http_" + response.statusCode()
                     : kind.equals(body(response).path("kind").asString()) ? "ok" : "unexpected_reply";
         } catch (HttpTimeoutException failure) {
@@ -160,6 +170,7 @@ public final class CvChatStagingBenchmark {
     }
 
     static Double percentile(List<Double> sorted, double fraction) {
+        // Nearest rank uses one-based ranks; List indexes start at zero. Failed requests are reported separately.
         return sorted.isEmpty() ? null : sorted.get((int) Math.ceil(sorted.size() * fraction) - 1);
     }
 

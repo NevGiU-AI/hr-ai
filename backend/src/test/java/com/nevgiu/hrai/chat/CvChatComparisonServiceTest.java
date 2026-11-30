@@ -84,7 +84,7 @@ class CvChatComparisonServiceTest {
     private final CvChatComparisonModel model = mock(CvChatComparisonModel.class);
     private final JobRepository jobs = mock(JobRepository.class);
     private final CvChatComparisonService service = new CvChatComparisonService(
-            evidenceService, questionPolicy, model, jobs);
+            evidenceService, questionPolicy, model, jobs, new CvChatStageTimers(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
     @BeforeEach
     void authorizeCandidates() {

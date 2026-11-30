@@ -1,7 +1,9 @@
 package com.nevgiu.hrai.chat.tool;
 
 import com.nevgiu.hrai.chat.CvChatException;
+import com.nevgiu.hrai.chat.CvChatStageTimers;
 import jakarta.annotation.PreDestroy;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Component;
 
@@ -31,16 +33,19 @@ class CvChatToolExecutor {
     private final Duration timeout;
     private final Semaphore concurrencyPermits;
     private final Duration capacityWait;
+    private final CvChatStageTimers stageTimers;
 
-    CvChatToolExecutor() {
-        this(Duration.ofSeconds(3), DEFAULT_MAX_CONCURRENT_EXECUTIONS, DEFAULT_CAPACITY_WAIT);
+    @Autowired
+    CvChatToolExecutor(CvChatStageTimers stageTimers) {
+        this(Duration.ofSeconds(3), DEFAULT_MAX_CONCURRENT_EXECUTIONS, DEFAULT_CAPACITY_WAIT, stageTimers);
     }
 
-    CvChatToolExecutor(Duration timeout) {
-        this(timeout, DEFAULT_MAX_CONCURRENT_EXECUTIONS, DEFAULT_CAPACITY_WAIT);
+    CvChatToolExecutor(Duration timeout, CvChatStageTimers stageTimers) {
+        this(timeout, DEFAULT_MAX_CONCURRENT_EXECUTIONS, DEFAULT_CAPACITY_WAIT, stageTimers);
     }
 
-    CvChatToolExecutor(Duration timeout, int maxConcurrentExecutions, Duration capacityWait) {
+    CvChatToolExecutor(Duration timeout, int maxConcurrentExecutions, Duration capacityWait,
+                       CvChatStageTimers stageTimers) {
         if (timeout == null || timeout.isNegative() || timeout.isZero()) {
             throw new IllegalArgumentException("Tool timeout must be positive");
         }
@@ -54,13 +59,23 @@ class CvChatToolExecutor {
         // Fair acquisition prevents a sustained stream of newer requests from repeatedly overtaking an older waiter.
         this.concurrencyPermits = new Semaphore(maxConcurrentExecutions, true);
         this.capacityWait = capacityWait;
+        this.stageTimers = stageTimers;
     }
 
     <T> T execute(Supplier<T> action) {
         return execute(action, timeout);
     }
 
-    /** Runs one reviewed operation with a capability-specific timeout while reusing the same virtual-thread pool. */
+    /**
+     * The caller is the thread handling the chat request. It submits the task and waits with
+     * {@code Future.get(timeout)}, so its timeout includes both permit waiting and tool execution.
+     * The worker is the virtual thread that acquires the permit and runs the tool action.
+     *
+     * <p>If the caller times out, cancellation requests an interrupt; it does not guarantee that the
+     * worker has stopped. For example, a database read may continue after the caller returns a timeout.
+     * The worker keeps its permit until the action exits, and the execution timer measures that actual
+     * duration rather than the caller's wait or HTTP outcome.</p>
+     */
     <T> T execute(Supplier<T> action, Duration operationTimeout) {
         // Future.get provides a hard upper bound for the tool caller. Cancellation interrupts the virtual thread on a
         // best-effort basis; repository/driver code must still honor interruption for the underlying work to stop.
@@ -83,25 +98,27 @@ class CvChatToolExecutor {
     }
 
     private <T> T executeWithinConcurrencyLimit(Supplier<T> action) {
-        boolean acquired = false;
+        stageTimers.measure(CvChatStageTimers.Stage.TOOL_PERMIT_WAIT, this::acquirePermit);
         try {
-            // Wait on the virtual thread, not the request thread. This keeps active downstream work bounded without
-            // occupying a platform thread and includes capacity waiting inside the caller's reviewed tool timeout.
-            acquired = concurrencyPermits.tryAcquire(capacityWait.toMillis(), TimeUnit.MILLISECONDS);
-            if (!acquired) {
+            // Time actual downstream work, which can outlive the caller if it ignores cancellation.
+            return stageTimers.measure(CvChatStageTimers.Stage.TOOL_EXECUTION, action);
+        } finally {
+            // Release only after the action exits, even if the caller has already timed out.
+            concurrencyPermits.release();
+        }
+    }
+
+    private boolean acquirePermit() {
+        try {
+            // Waiting stays on the virtual thread and is included in the caller's reviewed timeout.
+            if (!concurrencyPermits.tryAcquire(capacityWait.toMillis(), TimeUnit.MILLISECONDS)) {
                 throw new CvChatException(HttpStatus.SERVICE_UNAVAILABLE,
                         "CV chat tool execution capacity is unavailable");
             }
-            return action.get();
+            return true;
         } catch (InterruptedException failure) {
             Thread.currentThread().interrupt();
             throw new CvChatException(HttpStatus.SERVICE_UNAVAILABLE, "CV chat tool execution interrupted");
-        } finally {
-            // Release only after the action actually exits. A caller timeout requests cancellation, but work that
-            // ignores interruption must continue holding its permit so it cannot silently exceed the downstream cap.
-            if (acquired) {
-                concurrencyPermits.release();
-            }
         }
     }
 

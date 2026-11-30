@@ -4,6 +4,8 @@ import com.nevgiu.hrai.candidate.CandidateIdentity;
 import com.nevgiu.hrai.candidate.CvExtractionMethod;
 import com.nevgiu.hrai.candidate.CvIngestionStatus;
 import com.nevgiu.hrai.chat.CvChatException;
+import com.nevgiu.hrai.chat.CvChatStageTimers;
+import io.micrometer.core.instrument.simple.SimpleMeterRegistry;
 import com.nevgiu.hrai.chat.CvChatAnswerKind;
 import com.nevgiu.hrai.chat.CvChatComparisonService;
 import com.nevgiu.hrai.chat.CvChatResponse;
@@ -52,7 +54,8 @@ class CvChatDocumentToolServiceTest {
     private final CvChatEvaluationToolState evaluationState = new CvChatEvaluationToolState();
     private final CvChatDocumentToolModel model = mock(CvChatDocumentToolModel.class);
     private final CvChatDocumentToolService service =
-            new CvChatDocumentToolService(scope, registry, readTools, state, evaluationState, model);
+            new CvChatDocumentToolService(scope, registry, readTools, state, evaluationState, model,
+                    new CvChatStageTimers(new SimpleMeterRegistry()));
 
     @Test
     void keepsGroundedAndOperationalSourcesSeparateAcrossConversationTurns() {
@@ -78,7 +81,7 @@ class CvChatDocumentToolServiceTest {
             var requestTools = mock(CvChatReadTools.class);
             var requestModel = mock(CvChatDocumentToolModel.class);
             var operational = new CvChatDocumentToolService(scope, registry, requestTools,
-                    requestStatus, requestEvaluations, requestModel);
+                    requestStatus, requestEvaluations, requestModel, new CvChatStageTimers(new SimpleMeterRegistry()));
             var turns = new CvChatConversationTurnService(conversations, grounded, comparison, operational);
             String question = questions.get(index);
             long version = index;

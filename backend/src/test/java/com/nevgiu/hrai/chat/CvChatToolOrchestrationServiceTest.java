@@ -37,7 +37,8 @@ class CvChatToolOrchestrationServiceTest {
     private final CvChatToolOrchestrationService service =
             new CvChatToolOrchestrationService(
                     evidence, questionPolicy, jobs, discoveryState,
-                    referenceExtractor, readTools, toolRegistry, toolScope, planningState, model);
+                    referenceExtractor, readTools, toolRegistry, toolScope, planningState, model,
+                    new CvChatStageTimers(new io.micrometer.core.instrument.simple.SimpleMeterRegistry()));
 
     @BeforeEach
     void allowOrdinaryJobRelevantRequests() {

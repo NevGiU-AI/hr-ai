@@ -663,6 +663,9 @@ focused production checks, and recorded acceptance before the next dependent sli
    Use synthetic staging fixtures to establish serial and concurrent
    baselines before tuning thresholds or defining release targets. Keep the two-organization browser validation
    deferred until after the job-fit grounding correction.
+   First baseline runner: [staging CV-chat benchmark](./cv-chat-staging-benchmark.md), for deterministic OCR
+   and grounded single-candidate turns. It compares serial traffic with bounded concurrency; live results
+   and separate embedding/database measurements are pending.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

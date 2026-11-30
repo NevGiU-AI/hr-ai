@@ -66,7 +66,16 @@ class CvChatToolExecutor {
         return execute(action, timeout);
     }
 
-    /** Runs one reviewed operation with a capability-specific timeout while reusing the same virtual-thread pool. */
+    /**
+     * The caller is the thread handling the chat request. It submits the task and waits with
+     * {@code Future.get(timeout)}, so its timeout includes both permit waiting and tool execution.
+     * The worker is the virtual thread that acquires the permit and runs the tool action.
+     *
+     * <p>If the caller times out, cancellation requests an interrupt; it does not guarantee that the
+     * worker has stopped. For example, a database read may continue after the caller returns a timeout.
+     * The worker keeps its permit until the action exits, and the execution timer measures that actual
+     * duration rather than the caller's wait or HTTP outcome.</p>
+     */
     <T> T execute(Supplier<T> action, Duration operationTimeout) {
         // Future.get provides a hard upper bound for the tool caller. Cancellation interrupts the virtual thread on a
         // best-effort basis; repository/driver code must still honor interruption for the underlying work to stop.

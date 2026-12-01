@@ -152,3 +152,27 @@ Client authentication code must distinguish **invalid authentication** from **au
 Only an authoritative rejection such as HTTP 401 may be interpreted as logout. Network and 5xx failures require retry
 or temporary-unavailability behavior and must not silently destroy locally cached session state.
 
+## BUG-002 — Source-version precision mismatch rejects current CV chunks
+
+- **Discovered:** 1 December 2026
+- **Affected surface:** Semantic evidence retrieval in a disposable local benchmark deployment
+- **Status:** open; no production impact established
+
+### Symptom and diagnosis
+
+A job-relevant question returned `INSUFFICIENT_EVIDENCE` with no citations, despite 12 indexed chunks and
+semantic matches above the configured similarity threshold. The retrieved chunks' source version was
+nine nanoseconds later than the current document version read back from PostgreSQL. The chunk version
+preserved nanosecond precision; the persisted document timestamp had microsecond precision.
+
+Evidence retrieval compares these versions using exact `Instant` equality to prevent exposing stale chunks
+after reprocessing. The mismatch rejected every match as stale before answer generation. The SQL lookup
+had already completed, so the isolated measurement remains valid as a retrieval-only exercise.
+
+### Planned correction and regression coverage
+
+Use the same canonical source version when indexing and checking freshness. Verify import and reprocessing
+through PostgreSQL, including a timestamp that loses fractional precision on persistence. Confirm that current
+chunks are accepted and that genuinely stale chunks are still rejected. Do not lower the similarity threshold,
+remove the freshness guard, or manually rewrite document timestamps to bypass it.
+

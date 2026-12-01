@@ -156,7 +156,7 @@ or temporary-unavailability behavior and must not silently destroy locally cache
 
 - **Discovered:** 1 December 2026
 - **Affected surface:** Semantic evidence retrieval in a disposable local benchmark deployment
-- **Status:** open; no production impact established
+- **Status:** fix implemented; deployment acceptance pending; no production impact established
 
 ### Symptom and diagnosis
 
@@ -169,10 +169,15 @@ Evidence retrieval compares these versions using exact `Instant` equality to pre
 after reprocessing. The mismatch rejected every match as stale before answer generation. The SQL lookup
 had already completed, so the isolated measurement remains valid as a retrieval-only exercise.
 
-### Planned correction and regression coverage
+### Correction and regression coverage
 
-Use the same canonical source version when indexing and checking freshness. Verify import and reprocessing
-through PostgreSQL, including a timestamp that loses fractional precision on persistence. Confirm that current
-chunks are accepted and that genuinely stale chunks are still rejected. Do not lower the similarity threshold,
-remove the freshness guard, or manually rewrite document timestamps to bypass it.
+The fix assigns microsecond precision to new import and reprocessing timestamps before persistence and
+keeps exact evidence-version checks. Reconciliation treats legacy sub-microsecond chunk versions as stale
+even when a PostgreSQL cast would round them to the stored document version. The next enabled reconciliation
+can rebuild them from the current source; no migration is required. Existing stale chunks remain ineligible
+until replaced. Deployment acceptance is pending.
+
+The PostgreSQL regression checks the timestamp round trip and verifies that reconciliation selects the
+mismatched legacy index but no longer selects it after replacement. The evidence regression still checks
+that a genuinely stale match cannot supply a citation.
 

@@ -14,6 +14,7 @@ import jakarta.persistence.Table;
 import jakarta.persistence.UniqueConstraint;
 
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 @Entity
 @Table(name = "cv_documents", uniqueConstraints = @UniqueConstraint(
@@ -67,7 +68,7 @@ public class CvDocument {
     @Lob
     private String ingestionError;
 
-    private Instant importedAt = Instant.now();
+    private Instant importedAt = sourceTimestamp(Instant.now());
 
     private Instant reprocessedAt;
 
@@ -118,9 +119,15 @@ public class CvDocument {
     public String getIngestionError() { return ingestionError; }
     public void setIngestionError(String ingestionError) { this.ingestionError = ingestionError; }
     public Instant getImportedAt() { return importedAt; }
-    public void setImportedAt(Instant importedAt) { this.importedAt = importedAt; }
+    public void setImportedAt(Instant importedAt) { this.importedAt = sourceTimestamp(importedAt); }
     public Instant getReprocessedAt() { return reprocessedAt; }
-    public void setReprocessedAt(Instant reprocessedAt) { this.reprocessedAt = reprocessedAt; }
+    public void setReprocessedAt(Instant reprocessedAt) { this.reprocessedAt = sourceTimestamp(reprocessedAt); }
+
+    private static Instant sourceTimestamp(Instant value) {
+        // These timestamps are also index-version tokens. Assign PostgreSQL's microsecond precision before
+        // persistence so the in-memory document and a later database reload have exactly the same token.
+        return value == null ? null : value.truncatedTo(ChronoUnit.MICROS);
+    }
     public String getStorageKey() { return storageKey; }
     public void setStorageKey(String storageKey) { this.storageKey = storageKey; }
     public Instant getStoredAt() { return storedAt; }

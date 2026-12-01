@@ -669,7 +669,8 @@ focused production checks, and recorded acceptance before the next dependent sli
    durations without an HTTP endpoint. The 1 December 2026 grounded rerun passed all 40 requests, and stage
    counter deltas matched the workload. Mean generation was 1,129.0 ms and mean retrieval was 984.4 ms;
    the runbook records the full timing breakdown and confirms snapshot logging stopped after it was disabled.
-   Separate embedding/database measurements are pending.
+   The private snapshot logger also reports aggregate native embedding timing counters. The runbook describes
+   measuring PostgreSQL execution separately in an isolated deployment; live validation of both remains pending.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

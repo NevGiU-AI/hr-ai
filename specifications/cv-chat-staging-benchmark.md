@@ -115,3 +115,41 @@ Embedding and database latency are still combined within `vector_lookup`.
 
 After collection, staging snapshot logging was disabled and the backend was recreated. The new
 backend logs showed no matching snapshot lines after the verification wait.
+
+## Separate embedding and PostgreSQL measurements
+
+Run this in an isolated benchmark environment with synthetic data. Finish fixture indexing before the
+before snapshot; avoid concurrent indexing and other embedding traffic. Do not enable statement statistics
+or restart PostgreSQL in shared staging or production for this check.
+
+1. Enable the existing private snapshot flag for the benchmark backend. Collect the
+   `CV_CHAT_EMBEDDING_SNAPSHOT` line alongside each before/after stage snapshot. This sums Spring AI's
+   native embedding timers across all embedding workloads in the backend process without printing meter tags.
+   Expect the embedding count delta to match the vector lookup count for a successful, isolated grounded run.
+   If it stays at zero or differs, investigate the observation wiring or competing traffic before reporting a mean.
+2. Use a disposable PostgreSQL instance with `pg_stat_statements` preloaded and the extension enabled in the
+   benchmark database. Before and after the same workload, run the query below in that database as the benchmark
+   database role (or an authorized operator). Keep the same database, backend, and stats history; do not reset counters.
+
+```sql
+SELECT queryid, calls, total_exec_time AS exec_ms
+FROM pg_stat_statements
+WHERE dbid = (SELECT oid FROM pg_database WHERE datname = current_database())
+  AND userid = current_user::regrole::oid -- if inspecting as an operator, use the benchmark role instead
+  AND toplevel
+  AND query ~* '^\s*select\y'
+  AND query ILIKE '%cv_semantic_chunks%'
+  AND query LIKE '%<=>%'
+ORDER BY queryid;
+```
+
+3. Match rows by query ID and calculate `delta exec_ms / delta calls`; if the statement first appears during the
+   benchmark, its before count and total are zero. Do not report a comparison if statistics were reset, rows
+   were evicted, or the database calls cannot be reconciled with the workload. Do not export the SQL text,
+   bind parameters, or stored vectors.
+
+The embedding mean is observed application-side; PostgreSQL reports server-side execution only, not JDBC,
+network, pool wait, or result mapping. Report the two measurements side by side, and keep the enclosing
+`vector_lookup` timer as context. Do not add or subtract percentiles to estimate a missing stage.
+The existing Java runner is staging-host-only; do not redirect it to a disposable database or repoint shared
+staging. Use a grounded synthetic workload on the isolated deployment for the PostgreSQL check.

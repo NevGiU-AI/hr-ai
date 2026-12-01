@@ -153,3 +153,20 @@ network, pool wait, or result mapping. Report the two measurements side by side,
 `vector_lookup` timer as context. Do not add or subtract percentiles to estimate a missing stage.
 The existing Java runner is staging-host-only; do not redirect it to a disposable database or repoint shared
 staging. Use a grounded synthetic workload on the isolated deployment for the PostgreSQL check.
+
+### Results — 1 December 2026 (UTC)
+
+**Staging embedding (04:20:13–04:24:43):** All 40 grounded requests returned `ANSWER` across the serial
+and two-worker phases. Snapshot deltas showed 80 embedding observations and 80 completed vector lookups,
+with zero failed lookups. Mean embedding time was **158.838 ms** (12,707.010 ms total), versus
+**164.011 ms** for the full lookup (13,120.841 ms total). The difference is not a database measurement.
+
+**Isolated local PostgreSQL (backend snapshots at 05:27:14 and 05:34:13):** Five retrieval-only turns
+produced 10 additional PostgreSQL statement executions and 10 additional completed vector lookups,
+with zero failed lookups. Mean server-side statement execution was **2.967 ms** (29.669 ms total).
+Mean full application lookup was **437.016 ms** (4,370.162 ms total).
+
+Do not combine the two environments' timings. Local lookups ran, but the
+[source-version precision mismatch](./27-bug-resolution-log.md#bug-002--source-version-precision-mismatch-rejects-current-cv-chunks)
+rejected the retrieved chunks before answer generation. The local result validates SQL measurement, not a
+grounded-answer baseline.

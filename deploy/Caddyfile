@@ -9,5 +9,12 @@
 
 {$API_HOST} {
     encode zstd gzip
-    reverse_proxy backend:8080
+    # Forward only reviewed public routes. Never proxy the opt-in scrape or Actuator discovery endpoints.
+    @publicApi path /api /api/* /actuator/health /actuator/info
+    handle @publicApi {
+        reverse_proxy backend:8080
+    }
+    handle {
+        respond 404
+    }
 }

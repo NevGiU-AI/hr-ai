@@ -1,0 +1,50 @@
+# Explicit operator-only overlay for staging. The normal deployment does not load it.
+services:
+  backend:
+    environment:
+      APP_PROMETHEUS_ENABLED: "true"
+      APP_MANAGEMENT_WEB_ENDPOINTS: health,info,prometheus
+    networks:
+      - metrics
+
+  prometheus:
+    image: ${STAGING_PROMETHEUS_IMAGE:?Set a pinned staging Prometheus image}
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=7d
+      - --storage.tsdb.retention.size=512MB
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prometheus-data:/prometheus
+    networks:
+      - metrics
+    restart: unless-stopped
+
+  grafana:
+    image: ${STAGING_GRAFANA_IMAGE:?Set a pinned staging Grafana image}
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${STAGING_GRAFANA_ADMIN_PASSWORD:?Set a staging Grafana password}
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_ANALYTICS_REPORTING_ENABLED: "false"
+      GF_ANALYTICS_CHECK_FOR_UPDATES: "false"
+    ports:
+      - "127.0.0.1:3000:3000"
+    volumes:
+      - grafana-data:/var/lib/grafana
+      - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./observability/grafana/dashboards:/etc/grafana/dashboards:ro
+    networks:
+      - metrics
+      - dashboard
+    restart: unless-stopped
+
+networks:
+  metrics:
+    internal: true
+  dashboard:
+
+volumes:
+  prometheus-data:
+  grafana-data:

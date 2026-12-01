@@ -94,7 +94,15 @@ management:
   endpoints:
     web:
       exposure:
-        include: health,info
+        include: ${APP_MANAGEMENT_WEB_ENDPOINTS:health,info}
+  prometheus:
+    metrics:
+      export:
+        enabled: ${APP_PROMETHEUS_ENABLED:false}
+  metrics:
+    distribution:
+      percentiles-histogram:
+        "[hr.ai.cv.chat.stage]": ${APP_PROMETHEUS_ENABLED:false}
 
 app:
   security:

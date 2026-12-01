@@ -1,0 +1,24 @@
+global:
+  scrape_interval: 15s
+  scrape_timeout: 5s
+
+scrape_configs:
+  - job_name: cv-chat-staging
+    metrics_path: /actuator/prometheus
+    params:
+      includedNames: [hr_ai_cv_chat_stage_seconds]
+    static_configs:
+      - targets: ["backend:8080"]
+    # Do not store framework, JVM or provider series. Retain only the fixed stage labels and histogram boundary.
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: hr_ai_cv_chat_stage_seconds_(bucket|count|sum|max)
+        action: keep
+      - source_labels: [stage]
+        regex: policy|retrieval|generation|query_normalization|vector_lookup|comparison|organization_discovery|operational_routing|tool_permit_wait|tool_execution
+        action: keep
+      - source_labels: [outcome]
+        regex: completed|failed
+        action: keep
+      - regex: __name__|job|instance|stage|outcome|le
+        action: labelkeep

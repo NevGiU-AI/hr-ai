@@ -680,7 +680,8 @@ focused production checks, and recorded acceptance before the next dependent sli
    The benchmark runbook records the full results. The runner also supports ingestion warnings and persisted
    evaluation history. On 1 December 2026, all 80 staging requests for those two workloads returned
    `TOOL_STATUS`, with median latency of 93–95 ms for warnings and 77–79 ms for evaluation history.
-   The next observability slice is private Prometheus collection and Grafana dashboards in staging.
+   The [staging observability overlay](./cv-chat-staging-observability.md) provisions private Prometheus
+   collection and a Grafana dashboard. Live staging verification and production rollout are separate.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

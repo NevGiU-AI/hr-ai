@@ -104,6 +104,8 @@ public final class CvChatStagingBenchmark {
 
     private boolean phase(long candidateId, String question, String kind, int samples, int concurrency)
             throws Exception {
+        // Count requests by outcome (e.g., ok, http_503, client_timeout). TreeMap sorts the report keys.
+        // Workers return Samples; only the caller updates this map after Future.get(), so no synchronization is needed.
         Map<String, Integer> outcomes = new TreeMap<>();
         List<Double> completed = new ArrayList<>();
         long elapsed = 0;
@@ -126,6 +128,7 @@ public final class CvChatStagingBenchmark {
                     for (UUID id : ids) pending.add(pool.submit(() -> measure(id, question, kind)));
                     for (var future : pending) {
                         Sample sample = future.get();
+                        // Insert 1 for a new outcome; otherwise add 1 to its existing count.
                         outcomes.merge(sample.outcome(), 1, Integer::sum);
                         if (sample.outcome().equals("ok")) completed.add(sample.ms());
                     }

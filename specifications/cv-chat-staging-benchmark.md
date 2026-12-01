@@ -11,11 +11,16 @@ Grounded mode also reads `BDD_CANDIDATE_QUESTION`, which must reliably return a 
 The runner only targets the staging API. From the `e2e` Maven project, replace `123` with the synthetic candidate ID:
 
 ```powershell
-$main = "-Dexec.mainClass=com.nevgiu.hrai.bdd.benchmark.CvChatStagingBenchmark"
-mvn -B -ntp test-compile exec:java "-Dexec.classpathScope=test" $main "-Dexec.args=123 ocr 2 2 --confirm-synthetic-staging"
-mvn -B -ntp test-compile exec:java "-Dexec.classpathScope=test" $main "-Dexec.args=123 ocr 20 2 --confirm-synthetic-staging"
-mvn -B -ntp test-compile exec:java "-Dexec.classpathScope=test" $main "-Dexec.args=123 grounded 20 2 --confirm-synthetic-staging"
+$mainClass = "com.nevgiu.hrai.bdd.benchmark.CvChatStagingBenchmark"
+$launcher = @("-Dexec.executable=java", "-Dexec.classpathScope=test")
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 ocr 2 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 ocr 20 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 grounded 2 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 grounded 20 2 --confirm-synthetic-staging"
 ```
+
+The forked JVM avoids the lingering scheduler-thread warning seen during Maven's in-process `exec:java` shutdown.
+That shutdown delay was outside the measured requests.
 
 Start with the small OCR sanity run. OCR uses deterministic routing; grounded mode makes paid provider calls.
 The runner uses Spring Framework's synchronous `RestClient` over Java's `HttpClient` and `CookieManager`.
@@ -41,3 +46,21 @@ Do not paste credentials, response payloads, recruiter questions, or CV evidence
 
 This is the first baseline slice, not a capacity test or production gate. Comparison, discovery, additional
 operational workflows, and private stage-metric collection are follow-up work.
+
+## Recorded staging baseline — 1 December 2026 (UTC)
+
+The forked launcher passed both two-sample sanity runs. The baseline then ran 20 requests per phase on the
+same single-candidate fixture. All 80 requests returned the expected reply kind; there were no HTTP errors
+or client timeouts. Exact deployed revision was not captured in the supplied run output.
+
+| Workload | Concurrency | Passed | p50 (ms) | p95 (ms) | p99 (ms) | Successful requests/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| OCR status | 1 | 20/20 | 87.8 | 102.7 | 117.3 | 10.97 |
+| OCR status | 2 | 20/20 | 90.4 | 133.7 | 135.3 | 19.50 |
+| Grounded answer | 1 | 20/20 | 3,385.1 | 3,829.5 | 4,181.4 | 0.292 |
+| Grounded answer | 2 | 20/20 | 3,299.2 | 3,823.3 | 4,305.8 | 0.575 |
+
+Concurrency two increased successful throughput during timed waves by 1.78× for OCR and 1.97× for grounded chat.
+OCR p95 increased while grounded p95 was essentially unchanged. With 20 samples per phase, p99 is the
+observed maximum, not a release target. These measurements do not identify which internal stage dominates
+grounded latency; private collection of per-stage timings remains pending.

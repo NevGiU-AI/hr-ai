@@ -97,7 +97,10 @@ class CvSemanticIndexRepository {
                 Instant.parse(result.getString("source_version"))), parameters.toArray());
     }
 
-    /** Finds missing or stale indexes without loading extracted text containing personally identifiable information. */
+    /**
+     * Finds missing or stale indexes without loading extracted text. Legacy sub-microsecond source versions
+     * are stale even if PostgreSQL rounds their string representation to a matching timestamp on cast.
+     */
     List<CvSemanticIndexTarget> findPending(int limit) {
         return jdbc.query("""
                 SELECT document.id AS document_id, document.organization_id
@@ -108,6 +111,7 @@ class CvSemanticIndexRepository {
                     SELECT 1 FROM cv_semantic_chunks chunk
                     WHERE chunk.document_id = document.id
                       AND chunk.organization_id = document.organization_id
+                      AND chunk.source_version !~ '[.][0-9]{6}[0-9]*[1-9][0-9]*Z$'
                       AND chunk.source_version::timestamptz = COALESCE(document.reprocessed_at, document.imported_at)
                   )
                 ORDER BY COALESCE(document.reprocessed_at, document.imported_at), document.id

@@ -1,5 +1,6 @@
 package com.nevgiu.hrai.candidate.semantic;
 
+import com.nevgiu.hrai.candidate.CvDocument;
 import org.flywaydb.core.Flyway;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -22,6 +23,8 @@ import org.testcontainers.utility.DockerImageName;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Instant;
+import java.time.ZoneOffset;
+import java.time.OffsetDateTime;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -130,6 +133,40 @@ class CvSemanticPgVectorIntegrationTest {
 
         assertThat(matches).extracting(CvSemanticMatch::candidateId).containsExactly(101L);
         assertThat(matches).extracting(CvSemanticMatch::documentId).doesNotContain(202L);
+    }
+
+    @Test
+    void canonicalizesNewDocumentVersionsAndRequeuesLegacyNanosecondChunks() {
+        var document = new CvDocument();
+        assertThat(document.getImportedAt().getNano() % 1000).isZero();
+        var precise = Instant.parse("2026-10-28T00:00:00.299045009Z");
+        var canonical = Instant.parse("2026-10-28T00:00:00.299045Z");
+        document.setImportedAt(precise);
+        document.setReprocessedAt(precise);
+        assertThat(document.getImportedAt()).isEqualTo(canonical);
+        assertThat(document.getReprocessedAt()).isEqualTo(canonical);
+
+        jdbc.update("UPDATE cv_documents SET imported_at = ? WHERE id = ?",
+                document.getImportedAt().atOffset(ZoneOffset.UTC), 201L);
+        jdbc.update("UPDATE cv_documents SET reprocessed_at = ? WHERE id = ?",
+                document.getReprocessedAt().atOffset(ZoneOffset.UTC), 201L);
+        var persisted = jdbc.queryForObject("""
+                SELECT COALESCE(reprocessed_at, imported_at) FROM cv_documents WHERE id = ?
+                """, (rs, row) -> rs.getObject(1, OffsetDateTime.class).toInstant(), 201L);
+        assertThat(persisted).isEqualTo(canonical);
+
+        var target = new CvSemanticIndexTarget(201L, "tenant-a");
+        transactions.executeWithoutResult(status -> repository.replace(
+                source(101, 201, "tenant-a", precise.toString()),
+                List.of(new CvSemanticChunk(0, null, "legacy version"))));
+        assertThat(repository.findPending(10)).contains(target);
+
+        transactions.executeWithoutResult(status -> repository.replace(
+                source(101, 201, "tenant-a", persisted.toString()),
+                List.of(new CvSemanticChunk(0, null, "current version"))));
+        assertThat(repository.findPending(10)).doesNotContain(target);
+        assertThat(repository.search("tenant-a", "evidence", List.of(101L), 1))
+                .extracting(CvSemanticMatch::sourceVersion).containsExactly(persisted);
     }
 
     @Test

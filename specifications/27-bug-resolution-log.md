@@ -156,7 +156,8 @@ or temporary-unavailability behavior and must not silently destroy locally cache
 
 - **Discovered:** 1 December 2026
 - **Affected surface:** Semantic evidence retrieval in a disposable local benchmark deployment
-- **Status:** fix implemented; deployment acceptance pending; no production impact established
+- **Correction:** PR #282
+- **Status:** manual reprocessing accepted locally; scheduled recovery not verified live; no production impact established
 
 ### Symptom and diagnosis
 
@@ -175,9 +176,16 @@ The fix assigns microsecond precision to new import and reprocessing timestamps 
 keeps exact evidence-version checks. Reconciliation treats legacy sub-microsecond chunk versions as stale
 even when a PostgreSQL cast would round them to the stored document version. The next enabled reconciliation
 can rebuild them from the current source; no migration is required. Existing stale chunks remain ineligible
-until replaced. Deployment acceptance is pending.
+until replaced.
 
 The PostgreSQL regression checks the timestamp round trip and verifies that reconciliation selects the
 mismatched legacy index but no longer selects it after replacement. The evidence regression still checks
 that a genuinely stale match cannot supply a citation.
+
+### Local acceptance
+
+After rebuilding the disposable backend with PR #282, the affected CV still returned
+`INSUFFICIENT_EVIDENCE` before its existing index was rebuilt. Manual reprocessing then restored a grounded
+answer with a CV citation. This validates immediate recovery by reprocessing. The PostgreSQL regression verifies
+that reconciliation detects the mismatched legacy index, but no scheduled rebuild was observed in the live test.
 

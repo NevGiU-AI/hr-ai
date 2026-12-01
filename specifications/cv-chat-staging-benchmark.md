@@ -19,6 +19,11 @@ mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainCl
 mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 grounded 20 2 --confirm-synthetic-staging"
 ```
 
+`@launcher` is PowerShell array splatting, not a Maven option. It passes each item in `$launcher` as a
+separate argument, so `exec:exec @launcher` is equivalent to
+`exec:exec "-Dexec.executable=java" "-Dexec.classpathScope=test"`.
+Define `$launcher` in the same PowerShell session before running the commands.
+
 The forked JVM avoids the lingering scheduler-thread warning seen during Maven's in-process `exec:java` shutdown.
 That shutdown delay was outside the measured requests.
 

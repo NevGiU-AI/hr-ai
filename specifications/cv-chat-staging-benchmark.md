@@ -32,8 +32,13 @@ The runner uses Spring Framework's synchronous `RestClient` over Java's `HttpCli
 `exchange()` preserves HTTP status codes for reporting separately from transport failures. A fixed-size
 `ExecutorService` bounds concurrency, and `System.nanoTime()` measures elapsed time. No Spring Boot
 application context, browser, or Cucumber run is needed.
-Each command runs one serial phase then one concurrent phase. The runner caps concurrency at four and samples at
-40 per phase, stops after a wave containing an unexpected result, and does not retry measured requests.
+Each **sample** is one timed request. The first number after the mode is the number of requests **per phase**;
+the second is the number of workers in the concurrent phase. The serial phase always uses one worker.
+For example, `evaluation 2 2` sends two requests one at a time, then two in one concurrent wave (four total).
+`evaluation 20 2` sends 20 requests one at a time, then 20 in pairs (40 total). More samples give you more
+latency observations without increasing concurrency. Login, conversation creation, and cleanup are not timed.
+The runner caps concurrency at four and samples at 40 per phase, stops after a wave containing an unexpected
+result, and does not retry measured requests.
 For conversation workloads it creates one disposable conversation per sample and deletes only those conversations.
 The runner logs out the test account after every workload.
 Do not paste credentials, response payloads, recruiter questions, or CV evidence into acceptance notes.

@@ -116,6 +116,8 @@ public final class CvChatStagingBenchmark {
             if (!recruiter) throw new BenchmarkFailure("Use a dedicated staging recruiter account.");
             String kind = expectedKind(mode);
             System.out.println(JSON.writeValueAsString(Map.of("mode", mode, "expected_kind", kind)));
+            // A sample is one timed HTTP request. Run the same sample count first with one worker, then
+            // with the requested number of workers: "evaluation 20 2" means 20 serial requests plus 20 in pairs.
             if (!phase(candidateIds, question, kind, samples, 1)
                     || !phase(candidateIds, question, kind, samples, concurrency)) {
                 throw new BenchmarkFailure("Benchmark stopped after a wave with unexpected results.");

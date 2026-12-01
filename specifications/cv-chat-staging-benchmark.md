@@ -64,8 +64,7 @@ mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainCl
   embedding/database check, use Spring AI embedding observations and server-side execution counters if available;
   do not derive database percentiles by subtracting aggregate embedding percentiles from lookup percentiles.
 
-This is not a capacity test or production gate. Live comparison and discovery baselines and additional
-operational workloads are follow-up work.
+This is not a capacity test or production gate. Additional operational workloads are follow-up work.
 
 ## Recorded staging baseline — 1 December 2026 (UTC)
 
@@ -84,6 +83,25 @@ Concurrency two increased successful throughput during timed waves by 1.78× for
 OCR p95 increased while grounded p95 was essentially unchanged. With 20 samples per phase, p99 is the
 observed maximum, not a release target. These measurements do not identify which internal stage dominates
 grounded latency.
+
+### Comparison and organization-wide discovery
+
+After both sanity checks passed, staging completed 20 serial and 20 two-worker requests per workload.
+All 80 baseline requests returned the expected reply kind (`ANSWER` for comparison,
+`CANDIDATE_CONFIRMATION_REQUIRED` for discovery). No HTTP errors or client timeouts were reported.
+The comparison run finished at 07:00:13 UTC and discovery at 07:03:17 UTC; the supplied output did not
+capture the exact deployed revision.
+
+| Workload | Workers | Passed | p50 (ms) | p95 (ms) | p99 (ms) | Successful requests/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Comparison | 1 | 20/20 | 5,888.5 | 6,513.4 | 7,165.6 | 0.167 |
+| Comparison | 2 | 20/20 | 5,833.6 | 6,118.6 | 7,029.0 | 0.331 |
+| Discovery | 1 | 20/20 | 2,048.9 | 2,357.0 | 2,374.3 | 0.477 |
+| Discovery | 2 | 20/20 | 2,084.5 | 2,236.3 | 2,665.5 | 0.935 |
+
+Two workers delivered 1.98× the timed-wave throughput for comparison and 1.96× for discovery.
+Median latency was similar between phases for each workload. With 20 samples per phase, p99 is only
+the slowest observed request; these figures do not establish capacity or release targets.
 
 ## Private stage collection
 

@@ -63,4 +63,30 @@ or client timeouts. Exact deployed revision was not captured in the supplied run
 Concurrency two increased successful throughput during timed waves by 1.78× for OCR and 1.97× for grounded chat.
 OCR p95 increased while grounded p95 was essentially unchanged. With 20 samples per phase, p99 is the
 observed maximum, not a release target. These measurements do not identify which internal stage dominates
-grounded latency; private collection of per-stage timings remains pending.
+grounded latency.
+
+## Private stage collection
+
+On staging only, set `CV_CHAT_STAGE_SNAPSHOTS_ENABLED=true` in the deployment environment and recreate the
+backend at the accepted revision. Confirm health and capture the deployed image revision and UTC window.
+The default is off; this does not change Actuator exposure or enable prompt, response, or SQL capture.
+
+From the staging deployment directory, read only the benchmark lines:
+
+```bash
+docker compose --env-file .env --env-file .images.env logs --since 10m backend |
+  grep -F 'CV_CHAT_STAGE_SNAPSHOT stage='
+```
+
+1. Wait for a complete snapshot (every 30 seconds), then start one benchmark workload after the snapshot.
+2. Capture the next complete snapshot after the workload finishes, from the same backend instance. Repeat for
+   each workload or phase you can isolate. Use a quiet window; the counters include other requests on the instance.
+3. For each stage and outcome, subtract the earlier count and total milliseconds from the later values. Report the
+   sample count and mean (`delta totalMs / delta count`) when the count increased. Discard pairs spanning a restart.
+   The counters are sampled separately, so use snapshots outside active traffic for comparisons.
+4. Set `CV_CHAT_STAGE_SNAPSHOTS_ENABLED=false`, recreate the staging backend, and verify health and that new
+   snapshots stop. Keep the staging log access restricted.
+
+These are cumulative timer counters, not per-stage percentiles. Stage durations can overlap, and
+`vector_lookup` still includes both embedding and vector search. Native embedding and isolated PostgreSQL
+measurements remain separate follow-up work.

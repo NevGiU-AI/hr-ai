@@ -121,6 +121,17 @@ the slowest observed request; these figures do not establish capacity or release
 
 ## Private stage collection
 
+The Java runner and the snapshot logger answer different questions. Use the runner's terminal output for
+end-to-end latency (p50/p95/p99), timed-wave throughput, and whether requests returned the expected reply kind.
+It does not read backend logs. Leave snapshot logging off for the warnings and evaluation-history baselines:
+those runs only need the end-to-end results.
+
+Enable snapshots temporarily when you need to explain where the backend spent the time—for example, whether
+an evaluation-history reply was slow because a read tool waited for a permit or because execution itself took
+longer. Micrometer records the timings even when snapshot logging is off; `CvChatStageSnapshotLogger` only
+prints aggregate counters. Before-and-after snapshots give a mean per stage for the measurement window, not
+per-stage percentiles.
+
 On staging only, set `CV_CHAT_STAGE_SNAPSHOTS_ENABLED=true` in the deployment environment and recreate the
 backend at the accepted revision. Confirm health and capture the deployed image revision and UTC window.
 The default is off; this does not change Actuator exposure or enable prompt, response, or SQL capture.

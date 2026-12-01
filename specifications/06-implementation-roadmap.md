@@ -666,7 +666,10 @@ focused production checks, and recorded acceptance before the next dependent sli
    First baseline runner: [staging CV-chat benchmark](./cv-chat-staging-benchmark.md), for deterministic OCR
    and grounded single-candidate turns. The 1 December 2026 staging baseline passed all 80 requests across
    serial and concurrency-two phases. Opt-in backend log snapshots provide private stage counts and total
-   durations without an HTTP endpoint. Live stage collection and separate embedding/database measurements are pending.
+   durations without an HTTP endpoint. The 1 December 2026 grounded rerun passed all 40 requests, and stage
+   counter deltas matched the workload. Mean generation was 1,129.0 ms and mean retrieval was 984.4 ms;
+   the runbook records the full timing breakdown and confirms snapshot logging stopped after it was disabled.
+   Separate embedding/database measurements are pending.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

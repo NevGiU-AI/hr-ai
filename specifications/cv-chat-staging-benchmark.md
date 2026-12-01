@@ -90,3 +90,28 @@ docker compose --env-file .env --env-file .images.env logs --since 10m backend |
 These are cumulative timer counters, not per-stage percentiles. Stage durations can overlap, and
 `vector_lookup` still includes both embedding and vector search. Native embedding and isolated PostgreSQL
 measurements remain separate follow-up work.
+
+### Recorded stage collection — 1 December 2026 (UTC)
+
+With the snapshot logger enabled in staging, all 40 grounded requests returned `ANSWER`: 20 serial and 20
+with two workers. There were no HTTP errors or client timeouts. The complete snapshots from the same
+backend instance bracketed the run at 02:51:59 and 03:04:59 UTC. The counter deltas matched the workload
+and no stage failure counters increased. The exact deployed revision was not captured in the supplied logs.
+
+| Stage | Samples added | Mean (ms) |
+| --- | ---: | ---: |
+| Answer generation | 40 | 1,129.0 |
+| Evidence retrieval | 40 | 984.4 |
+| Query normalization (within retrieval) | 40 | 629.5 |
+| Vector lookup (within retrieval) | 80 | 174.8 per lookup |
+| Operational routing | 40 | 685.6 |
+| Policy classification | 40 | 577.5 |
+
+These are combined means across both phases. Answer generation was the largest top-level stage.
+Normalization took more time than both vector lookups combined (about 350 ms per turn). Operational
+routing recorded 40 decisions but no read-tool permit waits or executions: timing includes the decision
+to hand a request off to grounded chat. Do not add normalization or lookup to the retrieval duration.
+Embedding and database latency are still combined within `vector_lookup`.
+
+After collection, staging snapshot logging was disabled and the backend was recreated. The new
+backend logs showed no matching snapshot lines after the verification wait.

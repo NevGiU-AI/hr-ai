@@ -16,6 +16,7 @@ import java.net.http.HttpClient;
 import java.net.http.HttpTimeoutException;
 import java.time.Duration;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.TreeMap;
@@ -27,6 +28,7 @@ import java.util.concurrent.Future;
 public final class CvChatStagingBenchmark {
     private static final String API = "https://staging-api.hr.nevgiuai.com/api";
     private static final String CHATS = "/chat/conversations";
+    private static final String ORGANIZATION_DISCOVERY = "/chat/tools/organization-discover";
     private static final ObjectMapper JSON = new ObjectMapper();
     // Reuse one client and cookie jar across workers. They share the recruiter's session, not a conversation.
     // Refuse redirects so credentials and CSRF headers are never forwarded to another destination.
@@ -45,20 +47,19 @@ public final class CvChatStagingBenchmark {
         try {
             // Parse before opening a session. There is deliberately no configurable target URL.
             if (args.length != 5 || !"--confirm-synthetic-staging".equals(args[4])) {
-                throw new BenchmarkFailure("Expected: <candidate-id> <ocr|grounded> <samples> <concurrency>"
+                throw new BenchmarkFailure("Expected: <candidate-ids|-> <ocr|grounded|comparison|discovery> <samples> <concurrency>"
                         + " --confirm-synthetic-staging");
             }
-            long candidateId = Long.parseLong(args[0]);
             String mode = args[1];
+            List<Long> candidateIds = candidateIds(args[0], mode);
             int samples = Integer.parseInt(args[2]);
             int concurrency = Integer.parseInt(args[3]);
-            if (candidateId < 1 || !List.of("ocr", "grounded").contains(mode)
-                    || samples < 1 || samples > 40 || concurrency < 2 || concurrency > 4) {
-                throw new BenchmarkFailure("Use a positive candidate ID, ocr or grounded, 1–40 samples and 2–4 workers.");
+            if (samples < 1 || samples > 40 || concurrency < 2 || concurrency > 4) {
+                throw new BenchmarkFailure("Use 1–40 samples and 2–4 workers.");
             }
             var benchmark = new CvChatStagingBenchmark();
             try (var client = benchmark.client) {
-                benchmark.run(candidateId, mode, samples, concurrency);
+                benchmark.run(candidateIds, mode, samples, concurrency);
             }
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
@@ -71,9 +72,29 @@ public final class CvChatStagingBenchmark {
         }
     }
 
-    private void run(long candidateId, String mode, int samples, int concurrency) throws Exception {
-        boolean ocr = mode.equals("ocr");
-        String question = ocr ? "Was this CV processed with OCR?" : required("BDD_CANDIDATE_QUESTION");
+    static List<Long> candidateIds(String input, String mode) throws BenchmarkFailure {
+        if ("discovery".equals(mode)) {
+            if (!"-".equals(input)) throw new BenchmarkFailure("Discovery requires '-' instead of candidate IDs.");
+            return List.of();
+        }
+        if (!List.of("ocr", "grounded", "comparison").contains(mode)) {
+            throw new BenchmarkFailure("Unknown benchmark mode; use ocr, grounded, comparison, or discovery.");
+        }
+        var ids = Arrays.stream(input.split(",", -1)).map(Long::valueOf).toList();
+        if (ids.stream().anyMatch(id -> id < 1) || ids.stream().distinct().count() != ids.size()
+                || ("comparison".equals(mode) ? ids.size() < 2 || ids.size() > 5 : ids.size() != 1)) {
+            throw new BenchmarkFailure("Use one positive candidate ID, or 2–5 distinct IDs for comparison.");
+        }
+        return ids;
+    }
+
+    private void run(List<Long> candidateIds, String mode, int samples, int concurrency) throws Exception {
+        String question = switch (mode) {
+            case "ocr" -> "Was this CV processed with OCR?";
+            case "comparison" -> required("BDD_ORGANIZATION_COMPARISON_QUESTION");
+            case "discovery" -> required("BDD_ORGANIZATION_DISCOVERY_QUESTION");
+            default -> required("BDD_CANDIDATE_QUESTION");
+        };
         var credentials = Map.of("email", required("BDD_RECRUITER_EMAIL"),
                 "password", required("BDD_RECRUITER_PASSWORD"));
         refreshCsrf();
@@ -87,10 +108,14 @@ public final class CvChatStagingBenchmark {
                 recruiter |= "RECRUITER".equals(role.asString());
             }
             if (!recruiter) throw new BenchmarkFailure("Use a dedicated staging recruiter account.");
-            String kind = ocr ? "TOOL_STATUS" : "ANSWER";
+            String kind = switch (mode) {
+                case "ocr" -> "TOOL_STATUS";
+                case "discovery" -> "CANDIDATE_CONFIRMATION_REQUIRED";
+                default -> "ANSWER";
+            };
             System.out.println(JSON.writeValueAsString(Map.of("mode", mode, "expected_kind", kind)));
-            if (!phase(candidateId, question, kind, samples, 1)
-                    || !phase(candidateId, question, kind, samples, concurrency)) {
+            if (!phase(candidateIds, question, kind, samples, 1)
+                    || !phase(candidateIds, question, kind, samples, concurrency)) {
                 throw new BenchmarkFailure("Benchmark stopped after a wave with unexpected results.");
             }
         } finally {
@@ -102,7 +127,7 @@ public final class CvChatStagingBenchmark {
         }
     }
 
-    private boolean phase(long candidateId, String question, String kind, int samples, int concurrency)
+    private boolean phase(List<Long> candidateIds, String question, String kind, int samples, int concurrency)
             throws Exception {
         // Count requests by outcome (e.g., ok, http_503, client_timeout). TreeMap sorts the report keys.
         // Workers return Samples; only the caller updates this map after Future.get(), so no synchronization is needed.
@@ -114,18 +139,25 @@ public final class CvChatStagingBenchmark {
         try (var pool = Executors.newFixedThreadPool(concurrency)) {
             for (int offset = 0; offset < samples; offset += concurrency) {
                 List<UUID> ids = new ArrayList<>();
+                List<String> paths = new ArrayList<>();
                 try {
-                    // Each POST gets a fresh conversation; fixture creation and cleanup are outside the timed wave.
+                    // Discovery is stateless. Conversation creation and cleanup are outside the timed wave.
                     for (int i = 0; i < Math.min(concurrency, samples - offset); i++) {
+                        if (candidateIds.isEmpty()) {
+                            paths.add(ORGANIZATION_DISCOVERY);
+                            continue;
+                        }
                         var response = requireStatus(request("POST", CHATS,
-                                Map.of("candidateIds", List.of(candidateId))), 201);
-                        ids.add(UUID.fromString(body(response).path("id").asString()));
+                                Map.of("candidateIds", candidateIds)), 201);
+                        var id = UUID.fromString(body(response).path("id").asString());
+                        ids.add(id);
+                        paths.add(CHATS + "/" + id + "/messages");
                     }
                     // Wave time includes dispatch and waiting for the slowest request; per-request time starts
                     // inside each worker. nanoTime is monotonic, so wall-clock adjustments do not affect either.
                     long started = System.nanoTime();
                     List<Future<Sample>> pending = new ArrayList<>();
-                    for (UUID id : ids) pending.add(pool.submit(() -> measure(id, question, kind)));
+                    for (String path : paths) pending.add(pool.submit(() -> measure(path, question, kind)));
                     for (var future : pending) {
                         Sample sample = future.get();
                         // Insert 1 for a new outcome; otherwise add 1 to its existing count.
@@ -164,11 +196,11 @@ public final class CvChatStagingBenchmark {
         return completed.size() == samples;
     }
 
-    private Sample measure(UUID id, String question, String kind) throws InterruptedException {
+    private Sample measure(String path, String question, String kind) throws InterruptedException {
         long started = System.nanoTime();
         String outcome;
         try {
-            var response = request("POST", CHATS + "/" + id + "/messages", Map.of("message", question));
+            var response = request("POST", path, Map.of("message", question));
             // HTTP 200 alone is not success: a controlled refusal, for example, is not a grounded answer.
             outcome = response.statusCode() != 200 ? "http_" + response.statusCode()
                     : kind.equals(body(response).path("kind").asString()) ? "ok" : "unexpected_reply";

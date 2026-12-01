@@ -674,6 +674,8 @@ focused production checks, and recorded acceptance before the next dependent sli
    observations matched 80 lookups (158.838 ms mean embedding). Ten isolated local SQL executions matched ten
    lookups (2.967 ms mean server execution). The isolated measurement was retrieval-only because of a source-version
    precision mismatch tracked as BUG-002; do not combine timing values across environments.
+   The staging runner also supports confirmed candidate comparison and organization-wide discovery.
+   Live results for these two workloads are pending.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

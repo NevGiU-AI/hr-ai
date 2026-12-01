@@ -52,6 +52,22 @@ mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainCl
 mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass - discovery 2 2 --confirm-synthetic-staging"
 ```
 
+### Ingestion warnings and evaluation history
+
+Use one synthetic candidate with a processed CV and at least one saved AI-assisted evaluation. Before timing,
+verify in CV chat that the warning question shows either the warning list or the explicit no-warnings result,
+and that the evaluation question shows persisted scores rather than an empty history. The runner checks
+`TOOL_STATUS`, not the contents of the response. Both modes use fixed operational questions, so no additional
+question variables or paid provider calls are needed.
+
+```powershell
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 warnings 2 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 evaluation 2 2 --confirm-synthetic-staging"
+```
+
+Run one workload at a time. If each sanity check returns four expected replies, change the sample count to 20
+for the baseline. As with OCR status, these calls use disposable conversations.
+
 ## Interpret
 
 - Latency is client-observed message or discovery POST time, including network and response parsing but excluding login, setup,
@@ -64,7 +80,7 @@ mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainCl
   embedding/database check, use Spring AI embedding observations and server-side execution counters if available;
   do not derive database percentiles by subtracting aggregate embedding percentiles from lookup percentiles.
 
-This is not a capacity test or production gate. Additional operational workloads are follow-up work.
+This is not a capacity test or production gate. Live baselines for warnings and evaluation history are pending.
 
 ## Recorded staging baseline — 1 December 2026 (UTC)
 

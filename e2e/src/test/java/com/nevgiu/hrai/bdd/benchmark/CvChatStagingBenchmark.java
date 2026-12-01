@@ -29,6 +29,8 @@ public final class CvChatStagingBenchmark {
     private static final String API = "https://staging-api.hr.nevgiuai.com/api";
     private static final String CHATS = "/chat/conversations";
     private static final String ORGANIZATION_DISCOVERY = "/chat/tools/organization-discover";
+    private static final List<String> MODES = List.of(
+            "ocr", "warnings", "evaluation", "grounded", "comparison", "discovery");
     private static final ObjectMapper JSON = new ObjectMapper();
     // Reuse one client and cookie jar across workers. They share the recruiter's session, not a conversation.
     // Refuse redirects so credentials and CSRF headers are never forwarded to another destination.
@@ -47,7 +49,7 @@ public final class CvChatStagingBenchmark {
         try {
             // Parse before opening a session. There is deliberately no configurable target URL.
             if (args.length != 5 || !"--confirm-synthetic-staging".equals(args[4])) {
-                throw new BenchmarkFailure("Expected: <candidate-ids|-> <ocr|grounded|comparison|discovery> <samples> <concurrency>"
+                throw new BenchmarkFailure("Expected: <candidate-ids|-> <" + String.join("|", MODES) + "> <samples> <concurrency>"
                         + " --confirm-synthetic-staging");
             }
             String mode = args[1];
@@ -77,8 +79,8 @@ public final class CvChatStagingBenchmark {
             if (!"-".equals(input)) throw new BenchmarkFailure("Discovery requires '-' instead of candidate IDs.");
             return List.of();
         }
-        if (!List.of("ocr", "grounded", "comparison").contains(mode)) {
-            throw new BenchmarkFailure("Unknown benchmark mode; use ocr, grounded, comparison, or discovery.");
+        if (!MODES.contains(mode)) {
+            throw new BenchmarkFailure("Unknown benchmark mode; use " + String.join(", ", MODES) + ".");
         }
         var ids = Arrays.stream(input.split(",", -1)).map(Long::valueOf).toList();
         if (ids.stream().anyMatch(id -> id < 1) || ids.stream().distinct().count() != ids.size()
@@ -90,7 +92,11 @@ public final class CvChatStagingBenchmark {
 
     private void run(List<Long> candidateIds, String mode, int samples, int concurrency) throws Exception {
         String question = switch (mode) {
+            // Use explicitly recognized operational questions so these baselines do not invoke the answer model.
             case "ocr" -> "Was this CV processed with OCR?";
+            case "warnings" -> "Were ingestion warnings recorded?";
+            case "evaluation" ->
+                    "What overall fit, skills match, and AI confidence scores were stored in the latest evaluation?";
             case "comparison" -> required("BDD_ORGANIZATION_COMPARISON_QUESTION");
             case "discovery" -> required("BDD_ORGANIZATION_DISCOVERY_QUESTION");
             default -> required("BDD_CANDIDATE_QUESTION");
@@ -108,11 +114,7 @@ public final class CvChatStagingBenchmark {
                 recruiter |= "RECRUITER".equals(role.asString());
             }
             if (!recruiter) throw new BenchmarkFailure("Use a dedicated staging recruiter account.");
-            String kind = switch (mode) {
-                case "ocr" -> "TOOL_STATUS";
-                case "discovery" -> "CANDIDATE_CONFIRMATION_REQUIRED";
-                default -> "ANSWER";
-            };
+            String kind = expectedKind(mode);
             System.out.println(JSON.writeValueAsString(Map.of("mode", mode, "expected_kind", kind)));
             if (!phase(candidateIds, question, kind, samples, 1)
                     || !phase(candidateIds, question, kind, samples, concurrency)) {
@@ -125,6 +127,14 @@ public final class CvChatStagingBenchmark {
                 System.err.println("Staging logout failed.");
             }
         }
+    }
+
+    static String expectedKind(String mode) {
+        return switch (mode) {
+            case "ocr", "warnings", "evaluation" -> "TOOL_STATUS";
+            case "discovery" -> "CANDIDATE_CONFIRMATION_REQUIRED";
+            default -> "ANSWER";
+        };
     }
 
     private boolean phase(List<Long> candidateIds, String question, String kind, int samples, int concurrency)

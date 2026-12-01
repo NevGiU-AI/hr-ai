@@ -25,6 +25,10 @@ public class CvChatStageTimers {
         Stage(String label) {
             this.label = label;
         }
+
+        String label() {
+            return label;
+        }
     }
 
     private record Outcomes(Timer completed, Timer failed) {}

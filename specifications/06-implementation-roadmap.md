@@ -677,7 +677,8 @@ focused production checks, and recorded acceptance before the next dependent sli
    The staging runner also supports confirmed candidate comparison and organization-wide discovery.
    The 1 December 2026 staging baseline passed all 80 requests across both workloads (20 serial and 20
    two-worker requests each). Comparison median latency was about 5.9 s and discovery about 2.1 s.
-   The benchmark runbook records the full results; additional operational workloads remain follow-up work.
+   The benchmark runbook records the full results. The runner also supports ingestion warnings and persisted
+   evaluation history; live baselines for those operational modes are pending.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

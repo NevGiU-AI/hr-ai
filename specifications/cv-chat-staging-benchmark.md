@@ -52,6 +52,22 @@ mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainCl
 mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass - discovery 2 2 --confirm-synthetic-staging"
 ```
 
+### Ingestion warnings and evaluation history
+
+Use one synthetic candidate with a processed CV and at least one saved AI-assisted evaluation. Before timing,
+verify in CV chat that the warning question shows either the warning list or the explicit no-warnings result,
+and that the evaluation question shows persisted scores rather than an empty history. The runner checks
+`TOOL_STATUS`, not the contents of the response. Both modes use fixed operational questions, so no additional
+question variables or paid provider calls are needed.
+
+```powershell
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 warnings 2 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123 evaluation 2 2 --confirm-synthetic-staging"
+```
+
+Run one workload at a time. If each sanity check returns four expected replies, change the sample count to 20
+for the baseline. As with OCR status, these calls use disposable conversations.
+
 ## Interpret
 
 - Latency is client-observed message or discovery POST time, including network and response parsing but excluding login, setup,
@@ -64,7 +80,7 @@ mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainCl
   embedding/database check, use Spring AI embedding observations and server-side execution counters if available;
   do not derive database percentiles by subtracting aggregate embedding percentiles from lookup percentiles.
 
-This is not a capacity test or production gate. Additional operational workloads are follow-up work.
+This is not a capacity test or production gate. Live baselines for warnings and evaluation history are pending.
 
 ## Recorded staging baseline — 1 December 2026 (UTC)
 
@@ -104,6 +120,17 @@ Median latency was similar between phases for each workload. With 20 samples per
 the slowest observed request; these figures do not establish capacity or release targets.
 
 ## Private stage collection
+
+The Java runner and the snapshot logger answer different questions. Use the runner's terminal output for
+end-to-end latency (p50/p95/p99), timed-wave throughput, and whether requests returned the expected reply kind.
+It does not read backend logs. Leave snapshot logging off for the warnings and evaluation-history baselines:
+those runs only need the end-to-end results.
+
+Enable snapshots temporarily when you need to explain where the backend spent the time—for example, whether
+an evaluation-history reply was slow because a read tool waited for a permit or because execution itself took
+longer. Micrometer records the timings even when snapshot logging is off; `CvChatStageSnapshotLogger` only
+prints aggregate counters. Before-and-after snapshots give a mean per stage for the measurement window, not
+per-stage percentiles.
 
 On staging only, set `CV_CHAT_STAGE_SNAPSHOTS_ENABLED=true` in the deployment environment and recreate the
 backend at the accepted revision. Confirm health and capture the deployed image revision and UTC window.

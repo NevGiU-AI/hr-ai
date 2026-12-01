@@ -9,6 +9,19 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 class CvChatStagingBenchmarkTest {
     @Test
+    void parsesOnlyExplicitWorkloadScopes() throws Exception {
+        assertThat(CvChatStagingBenchmark.candidateIds("123,456", "comparison")).containsExactly(123L, 456L);
+        assertThat(CvChatStagingBenchmark.candidateIds("-", "discovery")).isEmpty();
+        assertThat(CvChatStagingBenchmark.candidateIds("123", "grounded")).containsExactly(123L);
+        assertThatThrownBy(() -> CvChatStagingBenchmark.candidateIds("123,123", "comparison"))
+                .hasMessageContaining("distinct IDs");
+        assertThatThrownBy(() -> CvChatStagingBenchmark.candidateIds("123", "comparison"))
+                .hasMessageContaining("2–5");
+        assertThatThrownBy(() -> CvChatStagingBenchmark.candidateIds("123", "discovery"))
+                .hasMessageContaining("instead of candidate IDs");
+    }
+
+    @Test
     void computesNearestRankFromSuccessfulSamples() {
         var samples = List.of(1.0, 2.0, 3.0, 4.0);
         assertThat(CvChatStagingBenchmark.percentile(samples, .50)).isEqualTo(2.0);

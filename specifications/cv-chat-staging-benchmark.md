@@ -29,12 +29,27 @@ The runner uses Spring Framework's synchronous `RestClient` over Java's `HttpCli
 application context, browser, or Cucumber run is needed.
 Each command runs one serial phase then one concurrent phase. The runner caps concurrency at four and samples at
 40 per phase, stops after a wave containing an unexpected result, and does not retry measured requests.
-It creates one disposable conversation per sample, deletes only those conversations, and logs out the test account.
+For conversation workloads it creates one disposable conversation per sample and deletes only those conversations.
+The runner logs out the test account after every workload.
 Do not paste credentials, response payloads, recruiter questions, or CV evidence into acceptance notes.
+
+### Comparison and organization-wide discovery
+
+For comparison, supply two to five distinct synthetic candidate IDs separated by commas and set
+`BDD_ORGANIZATION_COMPARISON_QUESTION` to a question all selected CVs can answer. The timed message POST
+must return `ANSWER`. For discovery, pass `-` instead of IDs and set `BDD_ORGANIZATION_DISCOVERY_QUESTION`
+to a professional search that returns evidence-backed matches in the staging tenant. The timed discovery POST
+must return `CANDIDATE_CONFIRMATION_REQUIRED`; it does not create a conversation. Both can incur provider costs.
+Start with two samples per phase. If all four requests pass, repeat with 20 samples per phase.
+
+```powershell
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass 123,456 comparison 2 2 --confirm-synthetic-staging"
+mvn -B -ntp test-compile exec:exec @launcher "-Dexec.args=-cp %classpath $mainClass - discovery 2 2 --confirm-synthetic-staging"
+```
 
 ## Interpret
 
-- Latency is client-observed message POST time, including network and response parsing but excluding login, setup,
+- Latency is client-observed message or discovery POST time, including network and response parsing but excluding login, setup,
   and cleanup. p50/p95/p99 use nearest rank over successful outcomes only; on 20 samples, p99 is the maximum and
   is not a reliable tail-latency target. Compare outcomes and attempted counts as well as percentiles.
 - Successful requests per second divides success count by the sum of timed wave durations. This excludes the gaps
@@ -44,8 +59,8 @@ Do not paste credentials, response payloads, recruiter questions, or CV evidence
   embedding/database check, use Spring AI embedding observations and server-side execution counters if available;
   do not derive database percentiles by subtracting aggregate embedding percentiles from lookup percentiles.
 
-This is the first baseline slice, not a capacity test or production gate. Comparison, discovery, additional
-operational workflows, and private stage-metric collection are follow-up work.
+This is not a capacity test or production gate. Live comparison and discovery baselines and additional
+operational workloads are follow-up work.
 
 ## Recorded staging baseline — 1 December 2026 (UTC)
 

@@ -80,7 +80,7 @@ for the baseline. As with OCR status, these calls use disposable conversations.
   embedding/database check, use Spring AI embedding observations and server-side execution counters if available;
   do not derive database percentiles by subtracting aggregate embedding percentiles from lookup percentiles.
 
-This is not a capacity test or production gate. Live baselines for warnings and evaluation history are pending.
+This is not a capacity test or production gate.
 
 ## Recorded staging baseline — 1 December 2026 (UTC)
 
@@ -118,6 +118,24 @@ capture the exact deployed revision.
 Two workers delivered 1.98× the timed-wave throughput for comparison and 1.96× for discovery.
 Median latency was similar between phases for each workload. With 20 samples per phase, p99 is only
 the slowest observed request; these figures do not establish capacity or release targets.
+
+### Ingestion warnings and evaluation history
+
+Both sanity checks passed. The baseline then ran 20 serial and 20 two-worker requests per workload.
+All 80 returned `TOOL_STATUS`, with no HTTP errors or client timeouts. Warnings finished at 08:04:01 UTC
+and evaluation history at 08:08:42 UTC. The supplied output did not capture the exact deployed revision.
+
+| Workload | Workers | Passed | p50 (ms) | p95 (ms) | p99 (ms) | Successful requests/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Ingestion warnings | 1 | 20/20 | 95.4 | 103.0 | 105.2 | 10.31 |
+| Ingestion warnings | 2 | 20/20 | 92.5 | 105.4 | 106.2 | 20.74 |
+| Evaluation history | 1 | 20/20 | 78.6 | 88.3 | 99.3 | 12.37 |
+| Evaluation history | 2 | 20/20 | 77.3 | 86.7 | 88.2 | 25.12 |
+
+Two workers roughly doubled timed-wave throughput for both workloads, with similar median latency.
+These are end-to-end measurements, not backend stage timings. The runner checks the reply kind,
+not the presence or correctness of stored scores. With 20 samples per phase, p99 is the slowest observed
+request, not a release target.
 
 ## Private stage collection
 

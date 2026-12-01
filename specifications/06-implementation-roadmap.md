@@ -678,7 +678,9 @@ focused production checks, and recorded acceptance before the next dependent sli
    The 1 December 2026 staging baseline passed all 80 requests across both workloads (20 serial and 20
    two-worker requests each). Comparison median latency was about 5.9 s and discovery about 2.1 s.
    The benchmark runbook records the full results. The runner also supports ingestion warnings and persisted
-   evaluation history; live baselines for those operational modes are pending.
+   evaluation history. On 1 December 2026, all 80 staging requests for those two workloads returned
+   `TOOL_STATUS`, with median latency of 93–95 ms for warnings and 77–79 ms for evaluation history.
+   The next observability slice is private Prometheus collection and Grafana dashboards in staging.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

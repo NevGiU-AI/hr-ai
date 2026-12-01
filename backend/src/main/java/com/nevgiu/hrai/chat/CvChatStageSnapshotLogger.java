@@ -3,6 +3,8 @@ package com.nevgiu.hrai.chat;
 import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.ai.embedding.observation.DefaultEmbeddingModelObservationConvention;
+import org.springframework.ai.observation.conventions.AiOperationType;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
@@ -34,5 +36,21 @@ class CvChatStageSnapshotLogger {
                         stage.label(), outcome, snapshot.count(), snapshot.total(TimeUnit.MILLISECONDS));
             }
         }
+        logEmbeddingSnapshot();
+    }
+
+    private void logEmbeddingSnapshot() {
+        long count = 0;
+        double totalMs = 0;
+        // Spring AI uses the same metric name for chat and embedding. Select only embedding timers and
+        // aggregate across series without emitting model, provider, or error tags.
+        var timers = registry.find(DefaultEmbeddingModelObservationConvention.DEFAULT_NAME)
+                .tag("gen_ai.operation.name", AiOperationType.EMBEDDING.value()).timers();
+        for (var timer : timers) {
+            var snapshot = timer.takeSnapshot();
+            count += snapshot.count();
+            totalMs += snapshot.total(TimeUnit.MILLISECONDS);
+        }
+        LOGGER.info("CV_CHAT_EMBEDDING_SNAPSHOT count={} totalMs={}", count, totalMs);
     }
 }

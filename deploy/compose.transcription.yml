@@ -1,0 +1,8 @@
+# Optional staging overlay. Never include it in production or normal promotion.
+services:
+  backend:
+    environment:
+      CV_CHAT_TRANSCRIPTION_ENABLED: ${STAGING_CV_CHAT_TRANSCRIPTION_ENABLED:-false}
+  frontend:
+    environment:
+      CV_CHAT_TRANSCRIPTION_ENABLED: ${STAGING_CV_CHAT_TRANSCRIPTION_ENABLED:-false}

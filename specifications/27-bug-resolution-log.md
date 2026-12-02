@@ -189,3 +189,37 @@ After rebuilding the disposable backend with PR #282, the affected CV still retu
 answer with a CV citation. This validates immediate recovery by reprocessing. The PostgreSQL regression verifies
 that reconciliation detects the mismatched legacy index, but no scheduled rebuild was observed in the live test.
 
+## BUG-003 — Missing API prefix caused an empty 404 in staging BDD
+
+- **Discovered:** 2 December 2026
+- **Affected surface:** GitHub Actions staging BDD, CV-chat owner-isolation scenario
+- **Status:** Corrected in the GitHub staging environment; CI rerun passed
+
+### Symptom and diagnosis
+
+The browser created the recruiter's conversation, but the CI administrator lookup returned HTTP 404 with
+no content type and an empty body instead of the expected JSON 404. The same scenario passed locally
+against staging. Adding a recruiter lookup immediately before the administrator request showed that the
+recruiter also received the empty 404. The administrator request never ran in that diagnostic run, so
+the 404 did not prove that the backend had enforced ownership.
+
+The GitHub staging environment's `BDD_API_URL` was missing `/api`. Playwright's direct BDD requests
+append `/chat/conversations/{id}` to that variable, so CI sent the request outside Caddy's `/api/*`
+allowlist and got the proxy's empty fallback 404. The browser used the frontend's separate API
+configuration, which is why conversation creation still worked. A local shell and GitHub Actions
+read their own environment variables; targeting the same staging host does not guarantee they use
+the same API base path. The diagnostics initially printed the correct host and a fixed route template,
+not the actual configured path, so the template did not confirm that CI sent `/api`. No evidence linked
+the failure to benchmarking.
+
+### Correction and prevention
+
+Set `BDD_API_URL` in GitHub **Settings → Environments → staging** to
+`https://staging-api.hr.nevgiuai.com/api`. The GitHub Actions rerun passed after the configuration
+change. No application or proxy change was needed.
+
+When diagnosing a local/CI mismatch, compare the API base **including its path**, not just the host.
+Keep the positive control (recruiter must get HTTP 200 on the same conversation) and the negative
+control (administrator must get the backend's JSON 404 with no conversation metadata). An empty
+proxy 404 alone must not count as an ownership denial.
+

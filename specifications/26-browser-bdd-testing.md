@@ -297,6 +297,12 @@ BDD_CANDIDATE_QUERY
 BDD_CANDIDATE_NAME
 ```
 
+For staging, set `BDD_BASE_URL=https://staging-hr.nevgiuai.com` and
+`BDD_API_URL=https://staging-api.hr.nevgiuai.com/api` in both the local shell and the GitHub staging
+environment. `BDD_API_URL` includes the `/api` prefix: direct BDD requests append routes such as
+`/chat/conversations/{id}`. Without that prefix, Caddy can return an empty 404 even when the browser
+flow works. See [BUG-003](./27-bug-resolution-log.md#bug-003--missing-api-prefix-caused-an-empty-404-in-staging-bdd).
+
 The candidate variables identify a disposable, same-tenant fixture. The query is the search fragment entered in the
 browser, while the exact name prevents a broad search from silently selecting the wrong candidate. The first executable
 scenario creates the conversation through Angular, verifies owner isolation with a second authenticated browser

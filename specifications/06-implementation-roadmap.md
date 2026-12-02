@@ -681,7 +681,10 @@ focused production checks, and recorded acceptance before the next dependent sli
    evaluation history. On 1 December 2026, all 80 staging requests for those two workloads returned
    `TOOL_STATUS`, with median latency of 93–95 ms for warnings and 77–79 ms for evaluation history.
    The [staging observability overlay](./cv-chat-staging-observability.md) provisions private Prometheus
-   collection and a Grafana dashboard. Live staging verification and production rollout are separate.
+   collection and a Grafana dashboard. Staging acceptance passed on 2 December 2026 at backend revision
+   `631395d27ecdaaec444e985026a7b29f2cc9a1b5`: public health returned 200, public scraping returned 404,
+   the private scrape reported `up = 1`, panels populated, and stored timer labels passed the privacy check.
+   Next, define and validate latency and error targets using the recorded baselines. Production rollout is separate.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

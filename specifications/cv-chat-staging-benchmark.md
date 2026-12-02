@@ -142,6 +142,102 @@ These are end-to-end measurements, not backend stage timings. The runner checks 
 not the presence or correctness of stored scores. With 20 samples per phase, p99 is the slowest observed
 request, not a release target.
 
+## Proposed Step 9 staging targets
+
+These are **advisory targets**, not production SLOs or CI gates. They apply to the existing synthetic
+workloads at one and two workers, measured separately. Each target leaves headroom over the recorded
+staging results; the grounded p95 target also accounts for the slower stage-collection rerun (4.811 s).
+They apply to timed message or discovery POSTs, not browser rendering or the full recruiter workflow.
+
+| Workload | Recorded p50 range (ms) | Recorded p95 range (ms) | Proposed p50 ceiling (ms) | Proposed p95 ceiling (ms) |
+| --- | ---: | ---: | ---: | ---: |
+| OCR status | 87.8–90.4 | 102.7–133.7 | 150 | 225 |
+| Ingestion warnings | 92.5–95.4 | 103.0–105.4 | 125 | 175 |
+| Evaluation history | 77.3–78.6 | 86.7–88.3 | 125 | 175 |
+| Grounded answer | 3,299.2–3,385.1 | 3,823.3–3,829.5 | 4,000 | 5,500 |
+| Comparison | 5,833.6–5,888.5 | 6,118.6–6,513.4 | 6,500 | 7,500 |
+| Organization-wide discovery | 2,048.9–2,084.5 | 2,236.3–2,357.0 | 2,500 | 3,000 |
+
+**Reliability criterion:** Each phase must finish its planned requests with the expected reply kind and
+zero HTTP errors, client timeouts, transport errors, or unexpected replies. A stopped or incomplete phase
+does not pass, even if the successful samples meet both latency ceilings. This checks the observed run,
+not the underlying long-term error rate. Throughput is reported for context, not a threshold.
+
+### Validate the proposal
+
+1. Record the deployed Git revision, UTC windows, benchmark revision, fixture scope, provider model, and
+   worker counts. Reuse the same synthetic fixtures and questions. Avoid deployments, indexing bursts,
+   or other benchmark runs during the validation window. Do not copy prompts or personal data into results.
+2. Start with `2 2` if the revision or fixture changed. Then run three separate `20 2` trials per workload,
+   one workload at a time, spread across quiet windows. This yields 60 requests per concurrency level
+   and 120 requests per workload if all phases finish. Start with OCR, warnings, and evaluation history;
+   budget provider calls separately for grounded, comparison, and discovery.
+3. Check each phase of each trial against both ceilings and the reliability criterion. Keep phases and
+   trials separate: the runner emits summaries, so do not average reported p95s to invent a pooled p95.
+   Record failures as well as successes. If a target is missed, use private stage metrics to locate the
+   slow stage, then repeat the same workload after a focused change. Do not silently relax the threshold.
+4. Record staging acceptance only after the targets are agreed and the trials pass. Preserve p99 as a
+   descriptive value for now: with 20 samples per phase it is the observed maximum. Use a separate,
+   explicitly budgeted larger-sample study with raw durations before setting any p99 target.
+
+### Operational validation — 2 December 2026
+
+The reported staging backend revision was `db44f20ad6cab8e8c99b561d234f6a75cb01f4f3`. The three trial
+windows were approximately 00:48, 00:54, and 01:02 UTC. Each row represents a separate 20-request phase.
+All 360 requests returned `TOOL_STATUS`; all 18 phases passed the latency and reliability checks.
+
+| Workload | Trial | Workers | p50 (ms) | p95 (ms) | p99 (ms) | Successful requests/s |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| OCR | 1 | 1 | 111.0 | 154.4 | 156.2 | 8.62 |
+| OCR | 1 | 2 | 106.2 | 147.5 | 149.2 | 17.74 |
+| OCR | 2 | 1 | 96.7 | 102.4 | 108.8 | 10.19 |
+| OCR | 2 | 2 | 95.8 | 103.1 | 103.9 | 20.49 |
+| OCR | 3 | 1 | 95.2 | 101.7 | 111.6 | 10.34 |
+| OCR | 3 | 2 | 94.0 | 101.5 | 102.9 | 21.06 |
+| Warnings | 1 | 1 | 102.0 | 106.6 | 109.2 | 9.83 |
+| Warnings | 1 | 2 | 98.0 | 101.8 | 102.1 | 20.32 |
+| Warnings | 2 | 1 | 79.6 | 84.0 | 86.5 | 12.49 |
+| Warnings | 2 | 2 | 79.1 | 101.3 | 145.2 | 21.88 |
+| Warnings | 3 | 1 | 75.2 | 79.7 | 85.5 | 13.10 |
+| Warnings | 3 | 2 | 77.6 | 100.5 | 101.8 | 23.92 |
+| Evaluation history | 1 | 1 | 79.4 | 88.0 | 98.6 | 12.36 |
+| Evaluation history | 1 | 2 | 79.9 | 85.0 | 86.4 | 24.72 |
+| Evaluation history | 2 | 1 | 78.0 | 87.8 | 92.9 | 12.59 |
+| Evaluation history | 2 | 2 | 75.1 | 108.8 | 109.9 | 23.49 |
+| Evaluation history | 3 | 1 | 92.9 | 97.7 | 98.2 | 10.73 |
+| Evaluation history | 3 | 2 | 94.2 | 100.8 | 101.4 | 21.02 |
+
+### Provider-backed validation — 2 December 2026
+
+Each phase completed 20 of 20 requests with its expected outcome: `ANSWER` for grounded answers and
+comparison, and `CANDIDATE_CONFIRMATION_REQUIRED` for organization-wide discovery. Times are UTC trial
+finish times. No backend revision change was reported after the SHA supplied for operational validation.
+
+| Workload | Trial | Finished (UTC) | Workers | p50 (ms) | p95 (ms) | p99 (ms) | Successful requests/s |
+| --- | ---: | --- | ---: | ---: | ---: | ---: | ---: |
+| Grounded | 1 | 01:10:32 | 1 | 3,434 | 5,310 | 5,639 | 0.270 |
+| Grounded | 1 | 01:10:32 | 2 | 3,347 | 3,699 | 3,777 | 0.565 |
+| Grounded | 2 | 01:13:17 | 1 | 3,395 | 4,299 | 4,553 | 0.288 |
+| Grounded | 2 | 01:13:17 | 2 | 3,353 | 4,446 | 5,001 | 0.530 |
+| Grounded | 3 | 01:15:49 | 1 | 3,374 | 3,690 | 3,705 | 0.296 |
+| Grounded | 3 | 01:15:49 | 2 | 3,376 | 4,067 | 4,235 | 0.559 |
+| Comparison | 1 | 01:21:06 | 1 | 5,090 | 6,389 | 6,587 | 0.189 |
+| Comparison | 1 | 01:21:06 | 2 | 5,024 | 5,552 | 6,010 | 0.382 |
+| Comparison | 2 | 01:24:31 | 1 | 5,027 | 5,723 | 5,837 | 0.195 |
+| Comparison | 2 | 01:24:31 | 2 | 5,100 | 5,802 | 5,856 | 0.374 |
+| Comparison | 3 | 01:28:37 | 1 | 5,119 | 5,670 | 5,735 | 0.195 |
+| Comparison | 3 | 01:28:37 | 2 | 4,926 | 5,571 | 5,937 | 0.389 |
+| Discovery | 1 | 01:34:13 | 1 | 1,679 | 2,029 | 2,085 | 0.569 |
+| Discovery | 1 | 01:34:13 | 2 | 1,695 | 1,902 | 1,992 | 1.117 |
+| Discovery | 2 | 01:35:10 | 1 | 1,695 | 1,811 | 1,846 | 0.586 |
+| Discovery | 2 | 01:35:10 | 2 | 1,680 | 1,832 | 2,004 | 1.118 |
+| Discovery | 3 | 01:36:09 | 1 | 1,717 | 1,948 | 2,064 | 0.572 |
+| Discovery | 3 | 01:36:09 | 2 | 1,696 | 1,932 | 2,381 | 1.084 |
+
+All 18 provider-backed phases met their p50 and p95 ceilings. Across both validation groups, all 36 phases
+passed and all 720 requests returned the expected reply kind. This validates the advisory staging targets
+for these workloads at one and two workers; it does not validate answer quality or authorize production promotion.
+
 ## Private stage collection
 
 The Java runner and the snapshot logger answer different questions. Use the runner's terminal output for

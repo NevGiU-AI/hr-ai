@@ -634,7 +634,7 @@ focused production checks, and recorded acceptance before the next dependent sli
    PR #270's merge revision (`9d82b1e`). The separate live staging run passed all seven selected opt-in scenarios:
    organization-wide discovery, named discovery, editable scope, operational follow-ups, and three localized
    reply examples. The two-organization scenario was not part of that run and remains deferred.
-9. **Complete the performance and observability milestone.** Measure policy classification, normalization, embedding,
+9. **[Completed] Performance and observability milestone.** Measure policy classification, normalization, embedding,
    retrieval, tool, and answer latency; define and validate p50/p95/p99 targets before optimization. Add privacy-safe
    Micrometer/OpenTelemetry instrumentation and evaluate Prometheus/Grafana for aggregate monitoring. Never export CV
    content, names, questions, prompts, or credentials, and never place them in metric labels.
@@ -684,7 +684,11 @@ focused production checks, and recorded acceptance before the next dependent sli
    collection and a Grafana dashboard. Staging acceptance passed on 2 December 2026 at backend revision
    `631395d27ecdaaec444e985026a7b29f2cc9a1b5`: public health returned 200, public scraping returned 404,
    the private scrape reported `up = 1`, panels populated, and stored timer labels passed the privacy check.
-   Next, define and validate latency and error targets using the recorded baselines. Production rollout is separate.
+   The [benchmark runbook](./cv-chat-staging-benchmark.md#proposed-step-9-staging-targets) proposes per-workload
+   p50/p95 staging ceilings and zero unexpected outcomes per trial. OCR, warnings, and evaluation history passed
+   all three trials on 2 December 2026, as did grounded answers, comparison, and organization-wide discovery.
+   All 720 requests returned the expected reply kind and all 36 phases met their p50/p95 ceilings. This closes
+   Step 9 for staging. p99 remains descriptive, and production rollout is separate.
 10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
     transcription by default unless a separately approved retention exception is documented.

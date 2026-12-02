@@ -689,9 +689,12 @@ focused production checks, and recorded acceptance before the next dependent sli
    all three trials on 2 December 2026, as did grounded answers, comparison, and organization-wide discovery.
    All 720 requests returned the expected reply kind and all 36 phases met their p50/p95 ceilings. This closes
    Step 9 for staging. p99 remains descriptive, and production rollout is separate.
-10. **Add editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
+10. **[Completed in staging] Editable speech-to-text.** Provide push-to-talk, visible recording state, cancellation/retry, microphone
     permission and accessibility handling, and an editable transcript before submission. Delete raw audio after
-    transcription by default unless a separately approved retention exception is documented.
+    transcription by default unless a separately approved retention exception is documented. The staging
+    smoke test confirmed that Stop appends an editable transcript without sending a message, Send submits the
+    edited draft, and Cancel preserves typed text without uploading audio. Production remains disabled. See
+    [staging acceptance](./04-cv-database-chat.md#editable-transcription-staging-acceptance).
 11. **Add optional text-to-speech.** Provide explicit play, pause, stop, and speed controls with no automatic playback,
     accessible interaction, privacy-safe handling, and graceful provider failure.
 12. **Evaluate speech and add BDD coverage.** Measure transcription accuracy, recruiter correction rate, transcription

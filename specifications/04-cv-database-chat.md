@@ -845,6 +845,16 @@ base configuration: `"${base[@]}" up -d --no-deps --force-recreate backend front
 when recreating services. A normal staging deployment uses the base configuration, so reapply the overlay only
 if the opt-in is still required. If another optional overlay is active, include it in the Compose file list
 for both enable and disable operations to preserve its settings.
+
+### Editable transcription: staging acceptance
+
+The staging smoke test passed after PR #297 was deployed and the staging-only opt-in applied. With a synthetic
+test phrase, Stop appended an editable transcript to the existing draft without submitting a chat message.
+Explicit Send submitted the edited draft. Cancelling a new recording preserved the draft and made no
+transcription request.
+
+This acceptance covers the staging smoke test, not a formal speech-quality evaluation or production rollout.
+Production transcription remains disabled. Optional playback and broader speech evaluation are separate roadmap steps.
 20. Add the selected external messaging channel only after web-chat acceptance criteria pass.
 
 The first read-tool foundation now provides request-scoped `search_candidates` and `get_candidate_summary` callbacks,

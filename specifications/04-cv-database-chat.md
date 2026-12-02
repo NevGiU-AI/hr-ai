@@ -887,6 +887,32 @@ transcription request.
 
 This acceptance covers the staging smoke test, not a formal speech-quality evaluation or production rollout.
 Production transcription remains disabled. Optional playback and broader speech evaluation are separate roadmap steps.
+
+### Editable transcription: production rollout
+
+The base Compose configuration passes `CV_CHAT_TRANSCRIPTION_ENABLED` to both backend and frontend and
+defaults to `false`. Production uses the base configuration, never the staging overlay. Release the exact
+backend and frontend revision that passed protected staging BDD through the normal production workflow.
+Leave the flag off for promotion, then check production health, sign-in, and ordinary typed CV chat.
+
+To turn transcription on, set `CV_CHAT_TRANSCRIPTION_ENABLED=true` in the private production `.env`,
+then apply the base configuration from the production deployment directory:
+
+```bash
+base=(docker compose --env-file .env --env-file .images.env -f compose.yml)
+"${base[@]}" config --quiet &&
+  "${base[@]}" up -d --no-deps backend frontend
+"${base[@]}" ps backend frontend
+```
+
+Recreating the services may briefly interrupt availability. After both services are healthy, use
+a short synthetic phrase with no candidate data. Verify that Stop creates an editable draft without
+posting a chat message, Send submits only the reviewed draft, and Cancel makes no transcription
+request. Check typed chat again. The recorder tells users that stopping sends audio to OpenAI.
+
+To roll back transcription, set the flag back to `false` and reapply the same base Compose command.
+Verify that the microphone is hidden and the transcription endpoint is disabled. Neither toggling
+the feature nor rolling it back requires rebuilding the images.
 20. Add the selected external messaging channel only after web-chat acceptance criteria pass.
 
 The first read-tool foundation now provides request-scoped `search_candidates` and `get_candidate_summary` callbacks,

@@ -36,18 +36,27 @@ class CvChatAudioDecoder {
             throw unavailable();
         }
 
-        // Drain stdout while supplying stdin so neither pipe can block the other.
+        // Data flow: browser WebM bytes -> FFmpeg stdin -> decoded PCM on FFmpeg stdout -> Java WAV bytes.
+        // Process stream names are from Java's point of view: Java writes to its output stream
+        // (FFmpeg's stdin, pipe:0) and reads from its input stream (FFmpeg's stdout, pipe:1).
+        // stderr is discarded separately so diagnostics cannot block the process or mix with PCM.
         var input = new FutureTask<Void>(() -> {
             try (var pipe = decoder.getOutputStream()) {
                 pipe.write(audio);
+                // Closing this writer signals EOF so FFmpeg knows it has the complete recording.
             }
             return null;
         });
         var output = new FutureTask<>(() -> {
             try (var pipe = decoder.getInputStream()) {
+                // readNBytes stops at EOF or the byte limit. One 16-bit sample costs two bytes;
+                // reading one extra sample lets us distinguish exactly 30 seconds from an overflow.
                 return pipe.readNBytes(MAX_BYTES + Short.BYTES);
             }
         });
+        // Both pipes have finite buffers. If Java tries to finish writing before reading,
+        // FFmpeg can block on full stdout and stop draining stdin, leaving Java blocked too.
+        // Use separate virtual threads for the blocking I/O; FutureTask exposes each result or error.
         Thread.startVirtualThread(input);
         Thread.startVirtualThread(output);
         try {
@@ -55,12 +64,15 @@ class CvChatAudioDecoder {
             if (pcm.length > MAX_BYTES) {
                 throw new CvChatException(HttpStatus.BAD_REQUEST, "Recording exceeds 30 seconds.");
             }
+            // Receiving bytes alone doesn't prove the decode succeeded: FFmpeg may emit some
+            // samples and then fail. Verify the process exit code before accepting those bytes.
             if (!decoder.waitFor(1, TimeUnit.SECONDS)) {
                 throw unavailable();
             }
             if (decoder.exitValue() != 0 || pcm.length == 0 || pcm.length % Short.BYTES != 0) {
                 throw invalid();
             }
+            // The writer returns no data; get() surfaces write failures such as a broken pipe.
             input.get(1, TimeUnit.SECONDS);
             return wav(pcm);
         } catch (InterruptedException exception) {
@@ -71,6 +83,8 @@ class CvChatAudioDecoder {
         } catch (ExecutionException exception) {
             throw invalid();
         } finally {
+            // A timed-out get() doesn't stop the child or its I/O. Terminate FFmpeg first so its
+            // pipes can unblock, then cancel any tasks still pending. This also runs on early rejection.
             decoder.destroyForcibly();
             input.cancel(true);
             output.cancel(true);

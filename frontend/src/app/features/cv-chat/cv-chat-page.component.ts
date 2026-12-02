@@ -18,15 +18,18 @@ import { CvChatService } from '../cv-ingestion/services/cv-chat.service';
 import { CvIngestionService } from '../cv-ingestion/services/cv-ingestion.service';
 import { cvChatInterfaceCopy } from './cv-chat-interface-copy';
 import { cvChatQuestionLanguage } from './cv-chat-question-language';
+import { CvChatMicrophoneComponent } from './cv-chat-microphone.component';
+import { environment } from '../../../environments/environments';
 
 @Component({
   selector: 'app-cv-chat-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, CvChatMicrophoneComponent],
   templateUrl: './cv-chat-page.component.html',
   styleUrl: './cv-chat-page.component.scss',
 })
 export class CvChatPageComponent implements OnInit {
+  readonly microphonePreview = environment.cvChatMicrophonePreview;
   readonly copy = cvChatInterfaceCopy(typeof navigator === 'undefined' ? 'en' : navigator.language);
 
   /** Presentation-only greeting; it is never submitted to or persisted by the chat backend. */

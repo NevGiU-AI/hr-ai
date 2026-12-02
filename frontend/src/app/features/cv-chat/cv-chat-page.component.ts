@@ -36,6 +36,19 @@ export class CvChatPageComponent implements OnInit {
   readonly welcomeMessage = this.copy.welcome;
 
   private readonly chat = inject(CvChatService);
+  readonly transcribeRecording = environment.cvChatMicrophonePreview &&
+    window.__HR_AI_CONFIG__?.cvChatTranscription === true
+    ? (audio: Blob) => this.chat.transcribeRecording(audio)
+    : undefined;
+
+  applyTranscript(text: string): void {
+    const combined = this.message.trim() ? `${this.message}\n${text}` : text;
+    if (combined.length > 2000) {
+      this.error = 'The transcript and existing draft exceed the 2,000-character limit. Your draft was kept.';
+      return;
+    }
+    this.message = combined;
+  }
   private readonly candidates = inject(CvIngestionService);
 
   conversation: CvChatConversation | null = null;

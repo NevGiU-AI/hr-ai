@@ -20,6 +20,10 @@ export class CvChatService {
   private readonly http = inject(HttpClient);
   private readonly apiUrl = environment.apiUrl;
 
+  transcribeRecording(audio: Blob): Observable<{ text: string }> {
+    return this.http.post<{ text: string }>(`${this.apiUrl}/chat/transcription`, audio);
+  }
+
   /** The authenticated session supplies tenant and role context; neither is accepted from browser-controlled input. */
   ask(candidateId: number, message: string): Observable<CvChatResponse> {
     return this.http.post<CvChatResponse>(`${this.apiUrl}/chat/candidates/${candidateId}`, { message });

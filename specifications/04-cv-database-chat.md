@@ -765,6 +765,58 @@ Outputs:
 17. Add optional text-to-speech playback without removing candidate cards, citations, or visual review.
 18. Add pause, resume, speed, language, accessibility, and sensitive-content playback controls.
 19. Measure transcription accuracy, voice latency, playback usage, and cost without profiling the speaker.
+
+### Editable transcription: local verification
+
+The transcription slice is off by default. Local tests do not require enabling the endpoint or sending audio
+to OpenAI. The decoder accepts at most 30 seconds of decoded mono audio; the controller separately limits the
+incoming WebM to 512 KiB. Only an explicit Stop can start transcription. Returned text goes into the editable
+composer, not into conversation history. Cancelling during an upload prevents a late result from updating the
+draft, but cannot undo a request already received by the server.
+
+1. **Check the backend image.** From the repository root, with local Compose dependencies running, rebuild
+   and recreate only the backend. Wait for it to be healthy and check FFmpeg inside the container.
+
+   ```powershell
+   docker compose up -d --build --force-recreate --no-deps backend
+   docker compose ps backend
+   docker compose exec -T backend ffmpeg -version
+   ```
+
+2. **Run controller tests.** From the `backend` directory, run the focused tests with the provider mocked:
+
+   ```powershell
+   mvn -B -ntp "-Dtest=CvChatTranscriptionControllerTest" test
+   ```
+
+   Expect four passing tests. They cover a non-cacheable transcript response, invalid input, oversized input,
+   and no provider call after a decoder rejection.
+
+3. **Run the real decoder with Chrome WebM.** Open
+   [the fixture generator](../backend/src/test/resources/cv-chat-synthetic-recording.html) in desktop Chrome
+   from the local checkout. Generate and download `synthetic-2s.webm` and `synthetic-32s.webm` to the same folder.
+   The page uses a synthetic tone; no microphone, credentials, or network are needed. FFmpeg must also be on
+   the host `PATH` because Maven launches Java on the host. The copy inside Docker is not visible to that process.
+   From the `backend` directory in PowerShell:
+
+   ```powershell
+   $fixtureDir = Join-Path $env:USERPROFILE 'Downloads' # Change if you saved the fixtures elsewhere.
+   ffmpeg -version
+   mvn -B -ntp "-Dtest=CvChatBrowserRecordingTest" "-DcvChatBrowserRecordingDir=$fixtureDir" test
+   ```
+
+   Expect **two tests, zero failures, zero errors, zero skipped**. The two-second recording reaches the mock
+   as WAV. The 32-second recording is rejected before the mock is called. Without the fixture-directory
+   property, both tests are skipped even if Maven reports `BUILD SUCCESS`. Keep generated clips out of Git.
+
+4. **Run the composer tests.** From the `frontend` directory with Chrome installed:
+
+   ```powershell
+   npm test -- --watch=false --browsers=ChromeHeadless --include=src/app/features/cv-chat/cv-chat-microphone.component.spec.ts --include=src/app/features/cv-chat/cv-chat-page.component.spec.ts
+   ```
+
+   The focused run passed 23 tests, including a simulated recording that uploads only after Stop, releases its
+   microphone track, and emits the result as draft text. This is not a live-provider or staging acceptance test.
 20. Add the selected external messaging channel only after web-chat acceptance criteria pass.
 
 The first read-tool foundation now provides request-scoped `search_candidates` and `get_candidate_summary` callbacks,

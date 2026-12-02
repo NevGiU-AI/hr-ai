@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<title>Synthetic CV-chat audio fixtures</title>
+<p>Generate browser WebM test fixtures from a tone. No microphone or network is used.</p>
+<button type="button" data-duration="2">Generate 2-second clip</button>
+<button type="button" data-duration="32">Generate 32-second clip</button>
+<p role="status" id="status"></p>
+<div id="downloads"></div>
+<script>
+  const buttons = [...document.querySelectorAll('button')];
+  const status = document.querySelector('#status');
+  for (const button of buttons) {
+    button.onclick = async () => {
+      buttons.forEach(b => b.disabled = true);
+      const seconds = Number(button.dataset.duration);
+      const audio = new AudioContext();
+      try {
+        await audio.resume();
+        const destination = audio.createMediaStreamDestination();
+        const tone = audio.createOscillator();
+        tone.frequency.value = 440;
+        tone.connect(destination);
+        const recorder = new MediaRecorder(destination.stream, {
+          mimeType: 'audio/webm',
+          audioBitsPerSecond: 64000,
+        });
+        const recording = new Promise((resolve, reject) => {
+          const chunks = [];
+          recorder.ondataavailable = ({data}) => chunks.push(data);
+          recorder.onerror = reject;
+          recorder.onstop = () => resolve(new Blob(chunks, {type: 'audio/webm'}));
+        });
+        status.textContent = 'Generating ' + seconds + '-second tone…';
+        recorder.start();
+        tone.start();
+        setTimeout(() => recorder.stop(), seconds * 1000);
+        const link = document.createElement('a');
+        link.download = 'synthetic-' + seconds + 's.webm';
+        link.href = URL.createObjectURL(await recording);
+        link.textContent = 'Download ' + link.download;
+        document.querySelector('#downloads').append(link, document.createElement('br'));
+        status.textContent = 'Fixture ready.';
+      } catch {
+        status.textContent = 'Could not generate the WebM fixture. Try Chrome.';
+      } finally {
+        await audio.close();
+        buttons.forEach(b => b.disabled = false);
+      }
+    };
+  }
+</script>
+</html>

@@ -1,4 +1,5 @@
 import { CvChatMicrophoneComponent } from './cv-chat-microphone.component';
+import { Subject } from 'rxjs';
 
 describe('CvChatMicrophoneComponent', () => {
   let component: CvChatMicrophoneComponent;
@@ -49,5 +50,34 @@ describe('CvChatMicrophoneComponent', () => {
     component.ngOnDestroy();
     expect(recorder.stop).toHaveBeenCalledTimes(1);
     expect(stopTrack).toHaveBeenCalledTimes(1);
+  });
+
+  it('uploads only after Stop and emits the result as draft text', async () => {
+    request.and.resolveTo(stream);
+    const result = new Subject<{ text: string }>();
+    component.transcribe = jasmine.createSpy('transcribe').and.returnValue(result);
+    const emitted = jasmine.createSpy('draft text');
+    component.transcript.subscribe(emitted);
+    const recorder = {
+      state: 'recording',
+      start: jasmine.createSpy('start recorder'),
+      stop: jasmine.createSpy('stop recorder'),
+      ondataavailable: null as ((event: { data: Blob }) => void) | null,
+      onstop: null as (() => void) | null,
+    };
+    spyOn(window, 'MediaRecorder').and.returnValue(recorder as unknown as MediaRecorder);
+
+    await component.start();
+    expect(component.transcribe).not.toHaveBeenCalled();
+    component.stop();
+    expect(stopTrack).toHaveBeenCalledTimes(1);
+    recorder.ondataavailable?.({ data: new Blob(['mock audio']) });
+    recorder.onstop?.();
+    expect(component.transcribe).toHaveBeenCalledTimes(1);
+    expect(emitted).not.toHaveBeenCalled();
+
+    result.next({ text: 'Editable draft' });
+    expect(emitted).toHaveBeenCalledOnceWith('Editable draft');
+    expect(component.state()).toBe('idle');
   });
 });

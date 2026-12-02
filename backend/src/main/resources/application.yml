@@ -153,6 +153,8 @@ app:
     page-timeout: ${APP_CV_OCR_PAGE_TIMEOUT:30s}
     minimum-confidence: ${APP_CV_OCR_MINIMUM_CONFIDENCE:70}
   cv-chat:
+    transcription:
+      enabled: ${CV_CHAT_TRANSCRIPTION_ENABLED:false}
     stage-snapshots-enabled: ${APP_CV_CHAT_STAGE_SNAPSHOTS_ENABLED:false}
     max-evidence-pages: ${APP_CV_CHAT_MAX_EVIDENCE_PAGES:10}
     max-excerpt-characters: ${APP_CV_CHAT_MAX_EXCERPT_CHARACTERS:1200}

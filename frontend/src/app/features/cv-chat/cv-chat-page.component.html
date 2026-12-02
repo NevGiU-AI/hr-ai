@@ -226,7 +226,8 @@
                 [attr.aria-describedby]="scopeEditing ? 'scope-edit-composer-hint' : null"
                 [attr.placeholder]="copy.messagePlaceholder"></textarea>
       <p id="scope-edit-composer-hint" *ngIf="scopeEditing">{{ copy.scopeHint }}</p>
-      <app-cv-chat-microphone *ngIf="microphonePreview && !scopeEditing && !pageBusy && !sendBusy" />
+      <app-cv-chat-microphone *ngIf="microphonePreview && !scopeEditing && !pageBusy && !sendBusy"
+                             [transcribe]="transcribeRecording" (transcript)="applyTranscript($event)" />
       <div class="composer-footer">
         <span>{{ message.length }}/2,000</span>
         <button class="btn btn-primary" type="submit"

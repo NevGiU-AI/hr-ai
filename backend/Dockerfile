@@ -40,6 +40,7 @@ WORKDIR /app
 RUN apt-get update \
     && apt-get install -y --no-install-recommends \
        curl \
+       ffmpeg \
        tesseract-ocr \
        tesseract-ocr-eng \
        tesseract-ocr-fra \

@@ -1,8 +1,10 @@
-import { Component, OnDestroy, signal } from '@angular/core';
+import { Component, EventEmitter, Input, OnDestroy, Output, signal } from '@angular/core';
+import { Observable, Subscription, take } from 'rxjs';
 
-type CaptureState = 'idle' | 'requesting' | 'recording';
+type CaptureState = 'idle' | 'requesting' | 'recording' | 'transcribing';
+const MAX_AUDIO_BYTES = 512 * 1024;
 
-/** Local capture preview only: no audio handler, upload, transcription, or chat submission. */
+/** Voice input only. Producing a transcript never submits a chat message. */
 @Component({
   selector: 'app-cv-chat-microphone',
   standalone: true,
@@ -17,10 +19,15 @@ type CaptureState = 'idle' | 'requesting' | 'recording';
         <button type="button" class="btn btn-outline-secondary" (click)="cancel()">Cancel recording</button>
       }
     </div>
+    @if (transcribe) {
+      <p class="mb-2">Stopping sends the recording to OpenAI to create an editable draft.</p>
+    }
     <p class="mb-2" role="status">{{ status() }}</p>
   `,
 })
 export class CvChatMicrophoneComponent implements OnDestroy {
+  @Input() transcribe?: (audio: Blob) => Observable<{ text: string }>;
+  @Output() readonly transcript = new EventEmitter<string>();
   readonly state = signal<CaptureState>('idle');
   readonly status = signal('Microphone preview: audio is discarded and no transcript is created.');
 
@@ -28,6 +35,7 @@ export class CvChatMicrophoneComponent implements OnDestroy {
   private stream?: MediaStream;
   private recorder?: MediaRecorder;
   private timeout?: ReturnType<typeof setTimeout>;
+  private upload?: Subscription;
 
   async start(): Promise<void> {
     if (this.state() !== 'idle') return;
@@ -47,13 +55,33 @@ export class CvChatMicrophoneComponent implements OnDestroy {
         return;
       }
       this.stream = stream;
-      const recorder = new MediaRecorder(stream);
+      const recorder = this.transcribe
+        ? new MediaRecorder(stream, { mimeType: 'audio/webm', audioBitsPerSecond: 64_000 })
+        : new MediaRecorder(stream);
       this.recorder = recorder;
+      const chunks: Blob[] = [];
+      let bytes = 0;
+      if (this.transcribe) {
+        recorder.ondataavailable = ({ data }) => {
+          bytes += data.size;
+          if (bytes > MAX_AUDIO_BYTES) {
+            this.finish('Recording exceeded the upload limit. Try a shorter recording.');
+          } else if (data.size) {
+            chunks.push(data);
+          }
+        };
+      }
       recorder.onerror = () => this.finish('Recording failed. Try again.');
-      recorder.onstop = () => this.finish('Recording ended. Audio was discarded.');
+      recorder.onstop = () => {
+        if (this.state() === 'transcribing' && this.transcribe && bytes > 0) {
+          this.uploadRecording(new Blob(chunks, { type: 'audio/webm' }));
+        } else {
+          this.finish('Recording ended. Audio was discarded.');
+        }
+      };
       recorder.start();
       this.state.set('recording');
-      this.status.set('Recording. Audio will be discarded when recording ends.');
+      this.status.set(this.transcribe ? 'Recording.' : 'Recording. Audio will be discarded when recording ends.');
       this.timeout = setTimeout(() => this.finish('Recording limit reached. Audio was discarded.'), 30_000);
     } catch (error) {
       if (attempt !== this.attempt) return;
@@ -64,7 +92,15 @@ export class CvChatMicrophoneComponent implements OnDestroy {
   }
 
   stop(): void {
-    this.finish('Recording stopped. Audio was discarded.');
+    if (this.transcribe && this.recorder?.state === 'recording') {
+      this.state.set('transcribing');
+      this.status.set('Transcribing recording…');
+      clearTimeout(this.timeout);
+      this.recorder.stop();
+      this.releaseTracks();
+    } else {
+      this.finish('Recording stopped. Audio was discarded.');
+    }
   }
 
   cancel(): void {
@@ -81,16 +117,34 @@ export class CvChatMicrophoneComponent implements OnDestroy {
     this.status.set(message);
   }
 
+  private uploadRecording(audio: Blob): void {
+    if (!this.transcribe) return;
+    this.upload = this.transcribe(audio).pipe(take(1)).subscribe({
+      next: ({ text }) => {
+        this.finish('Transcription complete. Review your draft before sending.');
+        this.transcript.emit(text);
+      },
+      error: () => this.finish('Transcription failed. Try again or keep typing.'),
+    });
+  }
+
   private release(): void {
     ++this.attempt;
     clearTimeout(this.timeout);
+    this.upload?.unsubscribe();
+    this.upload = undefined;
     const recorder = this.recorder;
     this.recorder = undefined;
     if (recorder) {
       recorder.onerror = null;
       recorder.onstop = null;
+      recorder.ondataavailable = null;
       if (recorder.state !== 'inactive') recorder.stop();
     }
+    this.releaseTracks();
+  }
+
+  private releaseTracks(): void {
     this.stream?.getTracks().forEach(track => track.stop());
     this.stream = undefined;
   }

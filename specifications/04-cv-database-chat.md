@@ -766,6 +766,38 @@ Outputs:
 18. Add pause, resume, speed, language, accessibility, and sensitive-content playback controls.
 19. Measure transcription accuracy, voice latency, playback usage, and cost without profiling the speaker.
 
+### Editable transcription: architecture
+
+Speech-to-text is an input adapter for CV chat. Audio takes a separate path from a chat message.
+The transcription endpoint returns draft text without reading or writing conversation history.
+
+```mermaid
+flowchart TD
+    Record["Angular composer: record microphone in memory"] --> Action{"Recruiter action"}
+    Action -->|"Cancel / timeout"| Discard["Release microphone and discard audio"]
+    Action -->|"Stop"| Endpoint["Release microphone and POST WebM to /api/chat/transcription"]
+    Endpoint --> Gate{"Backend: opt-in, chat authorization, 512 KiB input limit"}
+    Gate -->|"Rejected"| Error["Show error; keep existing draft"]
+    Gate -->|"Allowed"| Decode["FFmpeg: decode WebM from stdin to mono PCM on stdout"]
+    Decode --> Check{"Decodable and at most 480,000 samples?"}
+    Check -->|"No"| Error
+    Check -->|"Yes"| WAV["Java: wrap the checked samples as WAV in memory"]
+    WAV --> Provider["OpenAI: gpt-4o-mini-transcribe"]
+    Provider -->|"Failure"| Error
+    Provider -->|"Transcript"| Draft["Angular: append text to editable draft"]
+    Draft -->|"Explicit Send only"| Chat["Existing chat message endpoint"]
+```
+
+**Why decode first?** WebM is compressed, so upload size doesn't tell the backend how long the clip
+plays. The backend doesn't trust duration metadata either. FFmpeg decodes the first audio track to
+16,000 mono samples per second. Java checks the output against **480,000 samples (30 seconds)** and
+reads up to one extra sample to detect overflow. If the clip is unreadable or over the limit, the
+backend rejects it before calling OpenAI. Otherwise, Java puts the exact samples it checked into
+a WAV file in memory and sends that audio, not the original WebM.
+
+Decoding turns compressed audio into samples. Transcription turns those samples into text. The app
+doesn't persist the recording or add candidate IDs, CV content, or chat history to the provider request.
+
 ### Editable transcription: local verification
 
 The transcription slice is off by default. Local tests do not require enabling the endpoint or sending audio
@@ -845,6 +877,16 @@ base configuration: `"${base[@]}" up -d --no-deps --force-recreate backend front
 when recreating services. A normal staging deployment uses the base configuration, so reapply the overlay only
 if the opt-in is still required. If another optional overlay is active, include it in the Compose file list
 for both enable and disable operations to preserve its settings.
+
+### Editable transcription: staging acceptance
+
+The staging smoke test passed after PR #297 was deployed and the staging-only opt-in applied. With a synthetic
+test phrase, Stop appended an editable transcript to the existing draft without submitting a chat message.
+Explicit Send submitted the edited draft. Cancelling a new recording preserved the draft and made no
+transcription request.
+
+This acceptance covers the staging smoke test, not a formal speech-quality evaluation or production rollout.
+Production transcription remains disabled. Optional playback and broader speech evaluation are separate roadmap steps.
 20. Add the selected external messaging channel only after web-chat acceptance criteria pass.
 
 The first read-tool foundation now provides request-scoped `search_candidates` and `get_candidate_summary` callbacks,

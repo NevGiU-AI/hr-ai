@@ -817,6 +817,34 @@ draft, but cannot undo a request already received by the server.
 
    The focused run passed 23 tests, including a simulated recording that uploads only after Stop, releases its
    microphone track, and emits the result as draft text. This is not a live-provider or staging acceptance test.
+
+### Editable transcription: staged opt-in
+
+The base deployment leaves transcription disabled. After deploying the accepted backend and frontend images to
+staging, copy `deploy/compose.transcription.yml` from the same revision beside `compose.yml` on the staging VPS.
+The normal deployment workflow does not copy or apply this overlay. Add
+`STAGING_CV_CHAT_TRANSCRIPTION_ENABLED=true` to the private staging `.env`. Do not apply this overlay in production.
+The single setting enables both the backend endpoint and the frontend control without rebuilding either image.
+
+```bash
+cd /opt/nevgiu/deploy
+base=(docker compose --env-file .env --env-file .images.env -f compose.yml)
+voice=("${base[@]}" -f compose.transcription.yml)
+"${voice[@]}" config --quiet
+"${voice[@]}" up -d --no-deps backend frontend
+"${voice[@]}" ps backend frontend
+```
+
+After both services are healthy, reload staging and use synthetic **speech**, not a tone: start recording,
+stop, review and edit the appended text, then explicitly send. Before Send, verify that the transcript only
+changes the draft and no chat-message POST occurs. Verify that cancelling a recording sends no audio and that
+a failed transcription preserves any typed draft. Do not speak or upload real candidate data for this smoke test.
+
+To disable the staging opt-in, remove the setting from `.env` and recreate only backend and frontend using the
+base configuration: `"${base[@]}" up -d --no-deps --force-recreate backend frontend`. Expect brief interruption
+when recreating services. A normal staging deployment uses the base configuration, so reapply the overlay only
+if the opt-in is still required. If another optional overlay is active, include it in the Compose file list
+for both enable and disable operations to preserve its settings.
 20. Add the selected external messaging channel only after web-chat acceptance criteria pass.
 
 The first read-tool foundation now provides request-scoped `search_candidates` and `get_candidate_summary` callbacks,

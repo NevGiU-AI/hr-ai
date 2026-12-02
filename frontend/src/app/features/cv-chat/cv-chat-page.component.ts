@@ -29,15 +29,15 @@ import { environment } from '../../../environments/environments';
   styleUrl: './cv-chat-page.component.scss',
 })
 export class CvChatPageComponent implements OnInit {
-  readonly microphonePreview = environment.cvChatMicrophonePreview;
+  private readonly transcriptionEnabled = window.__HR_AI_CONFIG__?.cvChatTranscription === true;
+  readonly microphonePreview = environment.cvChatMicrophonePreview || this.transcriptionEnabled;
   readonly copy = cvChatInterfaceCopy(typeof navigator === 'undefined' ? 'en' : navigator.language);
 
   /** Presentation-only greeting; it is never submitted to or persisted by the chat backend. */
   readonly welcomeMessage = this.copy.welcome;
 
   private readonly chat = inject(CvChatService);
-  readonly transcribeRecording = environment.cvChatMicrophonePreview &&
-    window.__HR_AI_CONFIG__?.cvChatTranscription === true
+  readonly transcribeRecording = this.transcriptionEnabled
     ? (audio: Blob) => this.chat.transcribeRecording(audio)
     : undefined;
 

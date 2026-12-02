@@ -29,6 +29,7 @@ class OpenAiCvChatTranscriber {
     }
 
     String transcribe(byte[] audio) {
+        // Use a fixed filename and send only validated audio, never the active candidate or chat scope.
         var parts = new MultipartBodyBuilder();
         parts.part("file", new ByteArrayResource(audio))
                 .filename("recording.wav").contentType(MediaType.parseMediaType("audio/wav"));

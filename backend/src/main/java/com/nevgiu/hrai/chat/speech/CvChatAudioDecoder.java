@@ -22,6 +22,8 @@ class CvChatAudioDecoder {
     private static final int MAX_BYTES = 30 * SAMPLE_RATE * Short.BYTES;
 
     byte[] decode(byte[] audio) {
+        // Measure decoded samples rather than trusting duration metadata in a browser WebM.
+        // The extra sample detects overflow; audio longer than the limit is rejected, not truncated.
         Process decoder;
         try {
             decoder = new ProcessBuilder("ffmpeg", "-nostdin", "-v", "error", "-xerror",
@@ -76,6 +78,7 @@ class CvChatAudioDecoder {
     }
 
     private byte[] wav(byte[] pcm) {
+        // A fixed PCM WAV header describes exactly the verified samples sent to the provider.
         return ByteBuffer.allocate(44 + pcm.length).order(ByteOrder.LITTLE_ENDIAN)
                 .put("RIFF".getBytes(StandardCharsets.US_ASCII)).putInt(36 + pcm.length)
                 .put("WAVEfmt ".getBytes(StandardCharsets.US_ASCII)).putInt(16)

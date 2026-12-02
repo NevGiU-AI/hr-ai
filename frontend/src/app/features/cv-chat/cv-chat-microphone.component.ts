@@ -72,6 +72,8 @@ export class CvChatMicrophoneComponent implements OnDestroy {
         };
       }
       recorder.onerror = () => this.finish('Recording failed. Try again.');
+      // MediaRecorder delivers its final audio chunk asynchronously before the stop event.
+      // Only explicit Stop enters the transcribing state; teardown and time-limit expiry discard audio.
       recorder.onstop = () => {
         if (this.state() === 'transcribing' && this.transcribe && bytes > 0) {
           this.uploadRecording(new Blob(chunks, { type: 'audio/webm' }));
@@ -131,6 +133,7 @@ export class CvChatMicrophoneComponent implements OnDestroy {
   private release(): void {
     ++this.attempt;
     clearTimeout(this.timeout);
+    // Cancel local delivery of a pending result. The server may already have received the upload.
     this.upload?.unsubscribe();
     this.upload = undefined;
     const recorder = this.recorder;

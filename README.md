@@ -296,6 +296,12 @@ Spring Boot 4 / Java 21
   |---- Private CV volume         (quarantined and clean original PDFs)
   `---- OpenAI through Spring AI  (job generation, evaluation, and bounded CV chat)
 
+Private staging observability (optional Compose overlay)
+
+Prometheus --scrapes--> Spring Boot Actuator / Micrometer (CV-chat stage timers)
+Grafana    --queries--> Prometheus
+Operator   --SSH tunnel + Grafana login--> Grafana (VPS loopback only)
+
 Release validation path (separate from the runtime request path)
 
 GitHub Actions
@@ -328,6 +334,12 @@ frontend revision; production promotion rejects revisions without those aliases.
 relationships, privacy boundaries, and alternatives are documented in the
 [browser BDD testing design](specifications/26-browser-bdd-testing.md).
 
+The optional staging observability overlay uses Prometheus to scrape CV-chat stage timers over a private Docker
+network and Grafana to visualize counts and latency. Prometheus has no published port, Grafana has no public Caddy
+route, and the public API does not expose `/actuator/prometheus`. The timer labels contain no prompts, CV content,
+candidate IDs, or tenant IDs. The overlay is not enabled in production. See the
+[private staging observability runbook](specifications/cv-chat-staging-observability.md) for setup and verification.
+
 ## Technology stack
 
 - Angular 19, TypeScript, Bootstrap, Nginx
@@ -338,6 +350,7 @@ relationships, privacy boundaries, and alternatives are documented in the
 - Redis 7.4
 - ClamAV 1.4 for fail-closed CV malware scanning
 - Docker Compose, Caddy, GitHub Actions, and GHCR
+- Micrometer, Prometheus, and Grafana for optional private staging observability
 - Browser BDD: Gherkin, Cucumber-JVM, JUnit Platform, PicoContainer, Playwright for Java/Chromium, AssertJ, and Maven Failsafe
 
 Release `v0.34.0` established the Spring Boot 3.5.16 and Spring AI 1.1.8 maintenance baseline. The repository has since

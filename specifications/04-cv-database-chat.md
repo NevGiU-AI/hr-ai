@@ -885,8 +885,8 @@ test phrase, Stop appended an editable transcript to the existing draft without 
 Explicit Send submitted the edited draft. Cancelling a new recording preserved the draft and made no
 transcription request.
 
-This acceptance covers the staging smoke test, not a formal speech-quality evaluation or production rollout.
-Production transcription remains disabled. Optional playback and broader speech evaluation are separate roadmap steps.
+This acceptance covers the staging smoke test, not a formal speech-quality evaluation. Optional playback
+and broader speech evaluation are separate roadmap steps.
 
 ### Editable transcription: production rollout
 
@@ -913,6 +913,13 @@ request. Check typed chat again. The recorder tells users that stopping sends au
 To roll back transcription, set the flag back to `false` and reapply the same base Compose command.
 Verify that the microphone is hidden and the transcription endpoint is disabled. Neither toggling
 the feature nor rolling it back requires rebuilding the images.
+
+### Editable transcription: production acceptance
+
+On 2 December 2026, the operator set `CV_CHAT_TRANSCRIPTION_ENABLED=true` in production and confirmed
+that speech-to-text worked in a production smoke test. The base configuration still defaults to off
+without the explicit opt-in. This confirmation covers production functionality, not a formal
+speech-quality evaluation or expanded speech BDD coverage.
 20. Add the selected external messaging channel only after web-chat acceptance criteria pass.
 
 The first read-tool foundation now provides request-scoped `search_candidates` and `get_candidate_summary` callbacks,

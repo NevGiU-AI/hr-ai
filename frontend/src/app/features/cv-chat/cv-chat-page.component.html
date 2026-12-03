@@ -204,6 +204,9 @@
           <p class="message-outcome" *ngSwitchCase="'TOOL_STATUS'">{{ copy.operational }}</p>
         </ng-container>
         <p class="message-content" [attr.lang]="item.responseLanguage">{{ item.content }}</p>
+        <app-cv-chat-playback
+          *ngIf="playbackPreview && item.role === 'ASSISTANT' && (!item.kind || item.kind === 'ANSWER')"
+          [text]="item.content" [language]="item.responseLanguage" />
         <div class="citations" *ngIf="item.citations?.length">
           <a *ngFor="let citation of item.citations" routerLink="/candidates/import"
              [queryParams]="{ candidateId: citation.candidateId }" [fragment]="citationFragment(citation)">

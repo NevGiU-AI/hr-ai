@@ -31,7 +31,7 @@ import { environment } from '../../../environments/environments';
   styleUrl: './cv-chat-page.component.scss',
 })
 export class CvChatPageComponent implements OnInit {
-  readonly playbackPreview = environment.cvChatPlaybackPreview;
+  readonly playbackPreview = environment.cvChatPlaybackPreview || window.__HR_AI_CONFIG__?.cvChatPlayback === true;
   private readonly transcriptionEnabled = window.__HR_AI_CONFIG__?.cvChatTranscription === true;
   readonly microphonePreview = environment.cvChatMicrophonePreview || this.transcriptionEnabled;
   readonly copy = cvChatInterfaceCopy(typeof navigator === 'undefined' ? 'en' : navigator.language);

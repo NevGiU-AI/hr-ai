@@ -766,6 +766,25 @@ Outputs:
 18. Add pause, resume, speed, language, accessibility, and sensitive-content playback controls.
 19. Measure transcription accuracy, voice latency, playback usage, and cost without profiling the speaker.
 
+### Optional answer playback: staging rollout
+
+The base Compose configuration passes `CV_CHAT_PLAYBACK_ENABLED` only to the frontend, defaulting to
+`false`. Playback uses browser-reported local voices and never falls back to remote voices. There is no
+backend endpoint or change to transcription. Local Angular development retains its existing playback preview.
+
+After deploying a revision with the runtime flag wiring, set `CV_CHAT_PLAYBACK_ENABLED=true` in the
+staging `.env`. From the staging deployment directory, recreate only the frontend:
+
+```bash
+cd /opt/nevgiu/deploy
+docker compose --env-file .env --env-file .images.env -f compose.yml up -d --no-deps frontend
+```
+
+Once healthy, hard-refresh the page and check a completed answer: no autoplay, Play/Pause/Resume/Stop,
+speed selection before playback, and cleanup when leaving chat. With no matching local voice, the answer
+must remain readable. Confirm transcription keeps its independently configured behavior. Leave production
+unset or `false`. To roll back, set playback to `false` and reapply the same command; no rebuild is needed.
+
 ### Editable transcription: architecture
 
 Speech-to-text is an input adapter for CV chat. Audio takes a separate path from a chat message.

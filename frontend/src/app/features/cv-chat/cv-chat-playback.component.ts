@@ -1,0 +1,116 @@
+import { Component, Injectable, Input, OnDestroy, inject, signal } from '@angular/core';
+
+/** One playback session per chat page; never use the browser's potentially remote default voice. */
+@Injectable()
+export class CvChatPlayback {
+  readonly active = signal<SpeechSynthesisUtterance | null>(null);
+
+  stop(utterance: SpeechSynthesisUtterance | null): void {
+    if (!utterance || this.active() !== utterance) return;
+    this.active.set(null);
+    utterance.onend = null;
+    utterance.onerror = null;
+    window.speechSynthesis.cancel();
+    // Cancel clears the queue, but does not clear the browser's paused state.
+    if (window.speechSynthesis.paused) window.speechSynthesis.resume();
+  }
+}
+
+@Component({
+  selector: 'app-cv-chat-playback',
+  standalone: true,
+  template: `
+    <div class="d-flex flex-wrap align-items-center gap-2 my-2" role="group" aria-label="Answer playback">
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="play()" [disabled]="playing && !paused()">
+        {{ playing && paused() ? 'Resume' : 'Play answer' }}
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="pause()" [disabled]="!playing || paused()">
+        Pause
+      </button>
+      <button type="button" class="btn btn-sm btn-outline-secondary" (click)="stop()" [disabled]="!playing">Stop</button>
+      <label>Playback speed
+        <select #speed [disabled]="playing" (change)="rate = +speed.value">
+          <option value="0.75">0.75×</option>
+          <option value="1" selected>1×</option>
+          <option value="1.25">1.25×</option>
+          <option value="1.5">1.5×</option>
+        </select>
+      </label>
+    </div>
+    <p role="status">{{ status() }}</p>
+  `,
+})
+export class CvChatPlaybackComponent implements OnDestroy {
+  @Input({ required: true }) text = '';
+  @Input() language?: string | null;
+  readonly paused = signal(false);
+  readonly status = signal('');
+  rate = 1;
+  private readonly playback = inject(CvChatPlayback);
+  private utterance: SpeechSynthesisUtterance | null = null;
+
+  get playing(): boolean {
+    return !!this.utterance && this.playback.active() === this.utterance;
+  }
+
+  play(): void {
+    const engine = window.speechSynthesis;
+    if (!engine || typeof SpeechSynthesisUtterance !== 'function') {
+      this.status.set('Answer playback is unavailable in this browser.');
+      return;
+    }
+    if (this.playing) {
+      engine.resume();
+      this.paused.set(false);
+      return;
+    }
+    const language = (this.language || navigator.language || 'en').toLowerCase();
+    const localVoices = engine.getVoices().filter(voice => voice.localService === true);
+    const voice = localVoices.find(v => v.lang.toLowerCase() === language)
+      ?? localVoices.find(v => v.lang.toLowerCase().split('-')[0] === language.split('-')[0]);
+    if (!voice) {
+      this.status.set('No local voice is available for this language. You can still read the answer.');
+      return;
+    }
+    this.playback.stop(this.playback.active());
+    const utterance = new SpeechSynthesisUtterance(this.text);
+    utterance.voice = voice;
+    utterance.lang = voice.lang;
+    utterance.rate = this.rate;
+    this.utterance = utterance;
+    this.playback.active.set(utterance);
+    this.paused.set(false);
+    this.status.set('');
+    utterance.onend = () => this.complete(utterance);
+    utterance.onerror = () => this.complete(utterance, 'Playback failed. You can still read the answer.');
+    try {
+      engine.speak(utterance);
+    } catch {
+      this.complete(utterance, 'Playback failed. You can still read the answer.');
+    }
+  }
+
+  pause(): void {
+    if (!this.playing) return;
+    window.speechSynthesis.pause();
+    this.paused.set(true);
+  }
+
+  stop(): void {
+    this.playback.stop(this.utterance);
+    this.utterance = null;
+    this.paused.set(false);
+  }
+
+  ngOnDestroy(): void {
+    this.stop();
+  }
+
+  private complete(utterance: SpeechSynthesisUtterance, status = ''): void {
+    if (this.playback.active() !== utterance) return;
+    this.playback.active.set(null);
+    this.utterance = null;
+    this.paused.set(false);
+    this.status.set(status);
+  }
+}

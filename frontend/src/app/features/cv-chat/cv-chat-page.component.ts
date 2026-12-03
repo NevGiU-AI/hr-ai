@@ -19,16 +19,19 @@ import { CvIngestionService } from '../cv-ingestion/services/cv-ingestion.servic
 import { cvChatInterfaceCopy } from './cv-chat-interface-copy';
 import { cvChatQuestionLanguage } from './cv-chat-question-language';
 import { CvChatMicrophoneComponent } from './cv-chat-microphone.component';
+import { CvChatPlayback, CvChatPlaybackComponent } from './cv-chat-playback.component';
 import { environment } from '../../../environments/environments';
 
 @Component({
   selector: 'app-cv-chat-page',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink, CvChatMicrophoneComponent],
+  imports: [CommonModule, FormsModule, RouterLink, CvChatMicrophoneComponent, CvChatPlaybackComponent],
+  providers: [CvChatPlayback],
   templateUrl: './cv-chat-page.component.html',
   styleUrl: './cv-chat-page.component.scss',
 })
 export class CvChatPageComponent implements OnInit {
+  readonly playbackPreview = environment.cvChatPlaybackPreview;
   private readonly transcriptionEnabled = window.__HR_AI_CONFIG__?.cvChatTranscription === true;
   readonly microphonePreview = environment.cvChatMicrophonePreview || this.transcriptionEnabled;
   readonly copy = cvChatInterfaceCopy(typeof navigator === 'undefined' ? 'en' : navigator.language);

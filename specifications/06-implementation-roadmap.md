@@ -696,13 +696,14 @@ focused production checks, and recorded acceptance before the next dependent sli
     edited draft, and Cancel preserves typed text without uploading audio. Production transcription was
     explicitly enabled and the production smoke test passed on 2 December 2026. See
     [production acceptance](./04-cv-database-chat.md#editable-transcription-production-acceptance).
-11. **Add optional text-to-speech.** Provide explicit play, pause, stop, and speed controls with no automatic playback,
-    accessible interaction, privacy-safe handling, and graceful provider failure.
+11. **[Completed] Optional text-to-speech.** Staging and production smoke tests passed for browser-local answer
+    playback. Playback is explicit, never autoplays, and does not fall back to a hosted voice. See
+    [playback acceptance and trade-offs](./04-cv-database-chat.md#optional-answer-playback-acceptance-and-trade-offs).
 12. **[Deferred] Evaluate speech and add BDD coverage.** Run this original Step 12 after the
     [post-OpenAPI frontend design refresh](#post-openapi-frontend-design-refresh-before-phase-7).
     Its formal evaluation and speech-specific BDD are not prerequisites for Step 13; keep smoke-testing
     any speech features enabled in the environments covered by Step 13.
-13. **Run final pre-dashboard acceptance.** Run complete backend/frontend suites, deterministic AI datasets, relevant
+13. **[Next] Run final pre-dashboard acceptance.** Run complete backend/frontend suites, deterministic AI datasets, relevant
     paid provider gates, protected staging BDD, focused staging checks, exact-revision production promotion, and focused
     production checks. Record staging and production acceptance, environment/migration impact, final architecture, and
     the updated roadmap before starting dashboard metric semantics or aggregate APIs.

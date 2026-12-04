@@ -21,6 +21,8 @@ const MAX_AUDIO_BYTES = 512 * 1024;
     </div>
     @if (transcribe) {
       <p class="mb-2">Stopping sends the recording to OpenAI to create an editable draft.</p>
+    } @else if (!status()) {
+      <p class="mb-2">Microphone preview: audio is discarded and no transcript is created.</p>
     }
     <p class="mb-2" role="status">{{ status() }}</p>
   `,
@@ -29,7 +31,7 @@ export class CvChatMicrophoneComponent implements OnDestroy {
   @Input() transcribe?: (audio: Blob) => Observable<{ text: string }>;
   @Output() readonly transcript = new EventEmitter<string>();
   readonly state = signal<CaptureState>('idle');
-  readonly status = signal('Microphone preview: audio is discarded and no transcript is created.');
+  readonly status = signal('');
 
   private attempt = 0;
   private stream?: MediaStream;

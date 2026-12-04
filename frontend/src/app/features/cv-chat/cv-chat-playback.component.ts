@@ -10,7 +10,8 @@ export class CvChatPlayback implements OnDestroy {
   private readonly voiceTimeout: ReturnType<typeof setTimeout>;
 
   constructor() {
-    // getVoices() can initially return an empty list even when the OS has matching voices.
+    // The browser lists voices available on the recruiter's device, such as voices
+    // installed by Windows. getVoices() can return an empty list while the browser loads it.
     // Subscribe before the first read so we can refresh when enumeration finishes.
     this.engine?.addEventListener('voiceschanged', this.refreshVoices);
     // A browser with no voices may never emit voiceschanged. Recheck once after a short
@@ -146,6 +147,8 @@ export class CvChatPlaybackComponent implements OnDestroy {
 
   private matchingVoice(): SpeechSynthesisVoice | undefined {
     const language = (this.language || navigator.language || 'en').toLowerCase();
+    // Use only voices the browser marks as local to the device. Never fall back to
+    // a remote voice: unlike microphone transcription, playback needs no provider request.
     const localVoices = this.playback.voices().filter(voice => voice.localService === true);
     return localVoices.find(v => v.lang.toLowerCase() === language)
       ?? localVoices.find(v => v.lang.toLowerCase().split('-')[0] === language.split('-')[0]);

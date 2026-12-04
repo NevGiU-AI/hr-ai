@@ -785,6 +785,31 @@ speed selection before playback, and cleanup when leaving chat. With no matching
 must remain readable. Confirm transcription keeps its independently configured behavior. Leave production
 unset or `false`. To roll back, set playback to `false` and reapply the same command; no rebuild is needed.
 
+### Optional answer playback: acceptance and trade-offs
+
+- **Staging:** The playback smoke test passed after PR #302 enabled the independent runtime flag. The
+  first-click voice-loading fix in PR #304 was deployed and verified separately in staging.
+- **Production:** Playback was explicitly enabled and the production smoke test passed on 4 December 2026.
+  The base configuration still defaults to off when `CV_CHAT_PLAYBACK_ENABLED` is unset.
+- **Scope:** This closes Step 11 functionality. Formal speech evaluation and dedicated BDD remain deferred
+  until after the post-OpenAPI frontend design refresh. Step 13 still smoke-tests enabled speech features.
+
+Web Speech API playback uses only voices the browser reports as local on the recruiter's device. Spring AI
+is a Java integration layer, not a speech engine. With its OpenAI implementation, the backend would send
+answer text to OpenAI and return generated audio to the browser. See the [Spring AI text-to-speech
+reference](https://docs.spring.io/spring-ai/reference/2.0/api/audio/speech.html).
+
+| Trade-off | Browser-local playback | Spring AI with hosted OpenAI TTS |
+| --- | --- | --- |
+| Privacy | No additional provider request or remote fallback. | Sends answer text, potentially including CV excerpts, off-device for playback. OpenAI lists no application-state retention and 30 days of abuse-monitoring retention for the speech endpoint under standard settings. See [OpenAI endpoint data controls](https://developers.openai.com/api/docs/guides/your-data#storage-requirements-and-retention-controls-per-endpoint). |
+| Voice availability | Depends on the browser and installed voices; an unmatched answer remains readable. | A configurable voice across devices, independent of installed voices; pronunciation still needs testing in supported languages. |
+| Latency and cost | No extra backend request or provider fee; voice enumeration can delay the first play. | Paid synthesis and extra network latency; streaming can begin playback before all audio arrives. |
+| Maintenance | Frontend only, with browser and device differences to handle. | Spring AI handles provider integration; the app still owns authorization, rate limits, audio delivery, and failure handling. |
+
+Keep local playback as the default. In the deferred Step 12, measure how often missing voices block playback
+and test pronunciation before deciding whether hosted playback is worth adding. If added, hosted playback
+should be an explicit opt-in rather than a silent fallback.
+
 ### Editable transcription: architecture
 
 Speech-to-text is an input adapter for CV chat. Audio takes a separate path from a chat message.

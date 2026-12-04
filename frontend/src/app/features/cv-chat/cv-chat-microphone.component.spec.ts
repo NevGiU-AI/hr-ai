@@ -2,6 +2,18 @@ import { CvChatMicrophoneComponent } from './cv-chat-microphone.component';
 import { Subject } from 'rxjs';
 
 describe('CvChatMicrophoneComponent', () => {
+  it('shows only the notice matching the current recording mode', () => {
+    const fixture = TestBed.createComponent(CvChatMicrophoneComponent);
+    fixture.detectChanges();
+    const content = () => fixture.nativeElement.textContent as string;
+    expect(content()).toContain('Microphone preview: audio is discarded');
+    expect(content()).not.toContain('Stopping sends the recording to OpenAI');
+
+    fixture.componentRef.setInput('transcribe', () => new Subject<{ text: string }>());
+    fixture.detectChanges();
+    expect(content()).not.toContain('Microphone preview: audio is discarded');
+    expect(content()).toContain('Stopping sends the recording to OpenAI');
+  });
   let component: CvChatMicrophoneComponent;
   let stopTrack: jasmine.Spy;
   let stream: MediaStream;
@@ -81,3 +93,4 @@ describe('CvChatMicrophoneComponent', () => {
     expect(component.state()).toBe('idle');
   });
 });
+import { TestBed } from '@angular/core/testing';

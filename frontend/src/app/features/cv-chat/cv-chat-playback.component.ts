@@ -10,8 +10,12 @@ export class CvChatPlayback implements OnDestroy {
   private readonly voiceTimeout: ReturnType<typeof setTimeout>;
 
   constructor() {
-    // Prime the browser's voice list when playback controls mount, not on the first Play click.
+    // The browser lists voices available on the recruiter's device, such as voices
+    // provided by its operating system. getVoices() can return an empty list while the browser loads it.
+    // Subscribe before the first read so we can refresh when enumeration finishes.
     this.engine?.addEventListener('voiceschanged', this.refreshVoices);
+    // A browser with no voices may never emit voiceschanged. Recheck once after a short
+    // grace period so the UI doesn't say "Loading" indefinitely.
     this.voiceTimeout = setTimeout(() => {
       this.refreshVoices();
       this.loadingVoices.set(false);
@@ -90,6 +94,7 @@ export class CvChatPlaybackComponent implements OnDestroy {
       this.paused.set(false);
       return;
     }
+    // Refresh on each click too: the list may be ready even if the notification hasn't arrived.
     this.playback.refreshVoices();
     const voice = this.matchingVoice();
     if (!voice) {
@@ -133,6 +138,8 @@ export class CvChatPlaybackComponent implements OnDestroy {
   }
 
   playbackStatus(): string {
+    // A voice-list update changes the status only; it never queues the answer to speak.
+    // Require another explicit Play click if the recruiter clicked before voices were ready.
     if (!this.waitingForVoices()) return this.status();
     if (this.playback.loadingVoices()) return 'Loading browser voices…';
     return this.matchingVoice() ? 'Voice ready. Click Play answer to listen.' : this.noMatchingVoice();
@@ -140,6 +147,8 @@ export class CvChatPlaybackComponent implements OnDestroy {
 
   private matchingVoice(): SpeechSynthesisVoice | undefined {
     const language = (this.language || navigator.language || 'en').toLowerCase();
+    // Use only voices the browser marks as local to the device. Never fall back to
+    // a remote voice: unlike microphone transcription, playback needs no provider request.
     const localVoices = this.playback.voices().filter(voice => voice.localService === true);
     return localVoices.find(v => v.lang.toLowerCase() === language)
       ?? localVoices.find(v => v.lang.toLowerCase().split('-')[0] === language.split('-')[0]);

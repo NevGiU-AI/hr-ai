@@ -703,10 +703,30 @@ focused production checks, and recorded acceptance before the next dependent sli
     [post-OpenAPI frontend design refresh](#post-openapi-frontend-design-refresh-before-phase-7).
     Its formal evaluation and speech-specific BDD are not prerequisites for Step 13; keep smoke-testing
     any speech features enabled in the environments covered by Step 13.
-13. **[Next] Run final pre-dashboard acceptance.** Run complete backend/frontend suites, deterministic AI datasets, relevant
-    paid provider gates, protected staging BDD, focused staging checks, exact-revision production promotion, and focused
-    production checks. Record staging and production acceptance, environment/migration impact, final architecture, and
-    the updated roadmap before starting dashboard metric semantics or aggregate APIs.
+13. **[Completed] Final pre-dashboard acceptance.** Consolidate existing regression, deterministic AI,
+    protected staging BDD, and smoke-test evidence. Tie each result to the revision or configuration it covers.
+    Record exact-revision production promotion, production smoke checks, and configuration and migration impact
+    before starting dashboard metric semantics or aggregate APIs.
+
+### Step 13 closeout record
+
+- **Regression and AI:** Backend, frontend, and deterministic AI checks were reported as completed incrementally.
+  Reuse those results where their revision and scope are known. The broader paid-provider review remains
+  deferred until after OpenAPI; skipped or unverified provider runs are not acceptance evidence.
+- **Staging:** The operator confirmed protected staging BDD passed for
+  `acc616fe39995d4c14d9b1e0b40305e217c2e24b`. Earlier smoke results apply to the revisions tested.
+- **Production:** The operator reported deployed Git SHA `acc616fe39995d4c14d9b1e0b40305e217c2e24b`.
+  The operator confirmed the post-promotion production smoke tests passed and reported these running images:
+  - Backend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-backend:acc616fe39995d4c14d9b1e0b40305e217c2e24b`
+  - Frontend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-frontend:acc616fe39995d4c14d9b1e0b40305e217c2e24b`
+- **Configuration and migrations:** No new feature enablement was requested for this closeout. The operator
+  confirmed Flyway version `9` in both staging and production
+  ([`V9__persist_cv_chat_answer_kind.sql`](../backend/src/main/resources/db/migration/V9__persist_cv_chat_answer_kind.sql)).
+  The operator reported `CV_CHAT_TRANSCRIPTION_ENABLED=true` (speech-to-text) and
+  `CV_CHAT_PLAYBACK_ENABLED=true` (text-to-speech playback) for this release.
+- **Architecture and follow-up:** The [CV-chat specification](./04-cv-database-chat.md) records the speech
+  architecture and prior acceptance. Step 12 remains deferred until after the post-OpenAPI frontend design
+  refresh. Step 13 is closed; Phase 4 starts with metric definitions and freshness targets.
 
 **Exit condition:** Authorized users can reliably find and compare candidates through typed or spoken queries, with editable transcripts, evidence-backed answers, and optional accessible playback.
 

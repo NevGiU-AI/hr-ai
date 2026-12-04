@@ -11,7 +11,7 @@ export class CvChatPlayback implements OnDestroy {
 
   constructor() {
     // The browser lists voices available on the recruiter's device, such as voices
-    // installed by Windows. getVoices() can return an empty list while the browser loads it.
+    // provided by its operating system. getVoices() can return an empty list while the browser loads it.
     // Subscribe before the first read so we can refresh when enumeration finishes.
     this.engine?.addEventListener('voiceschanged', this.refreshVoices);
     // A browser with no voices may never emit voiceschanged. Recheck once after a short

@@ -8,6 +8,27 @@ describe('CvChatPlaybackComponent', () => {
     TestBed.configureTestingModule({ providers: [CvChatPlayback] });
   });
 
+  it('waits for delayed browser voices without starting playback automatically', () => {
+    const engine = window.speechSynthesis;
+    const voices = spyOn(engine, 'getVoices').and.returnValue([]);
+    const speak = spyOn(engine, 'speak');
+    spyOn(window, 'SpeechSynthesisUtterance').and.callFake(function (text?: string) {
+      return { text } as SpeechSynthesisUtterance;
+    });
+    const fixture = TestBed.createComponent(CvChatPlaybackComponent);
+    fixture.componentRef.setInput('text', 'Example answer');
+    fixture.componentRef.setInput('language', 'en');
+    expect(voices).toHaveBeenCalled();
+    fixture.componentInstance.play();
+    expect(fixture.componentInstance.playbackStatus()).toContain('Loading browser voices');
+    voices.and.returnValue([voice]);
+    engine.dispatchEvent(new Event('voiceschanged'));
+    expect(fixture.componentInstance.playbackStatus()).toContain('Voice ready');
+    expect(speak).not.toHaveBeenCalled();
+    fixture.componentInstance.play();
+    expect(speak).toHaveBeenCalledTimes(1);
+  });
+
   it('requires explicit Play, uses a matching local voice, and cancels on destroy', () => {
     const engine = window.speechSynthesis;
     spyOn(engine, 'getVoices').and.returnValue([voice]);

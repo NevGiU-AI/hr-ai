@@ -137,6 +137,7 @@ services:
     environment:
       API_URL: https://${API_HOST}/api
       CV_CHAT_TRANSCRIPTION_ENABLED: ${CV_CHAT_TRANSCRIPTION_ENABLED:-false}
+      CV_CHAT_PLAYBACK_ENABLED: ${CV_CHAT_PLAYBACK_ENABLED:-false}
     networks:
       - edge
     healthcheck:

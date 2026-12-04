@@ -29,6 +29,29 @@ describe('CvChatPageComponent', () => {
 
   afterEach(() => { http.verify(); localStorage.clear(); });
 
+  it('keeps deployed playback and transcription opt-ins independent', () => {
+    const config = window.__HR_AI_CONFIG__;
+    const { cvChatPlaybackPreview, cvChatMicrophonePreview } = environment;
+    try {
+      environment.cvChatPlaybackPreview = false;
+      environment.cvChatMicrophonePreview = false;
+      window.__HR_AI_CONFIG__ = { cvChatPlayback: true };
+      const playbackOnly = TestBed.createComponent(CvChatPageComponent).componentInstance;
+      expect(playbackOnly.playbackPreview).toBeTrue();
+      expect(playbackOnly.microphonePreview).toBeFalse();
+      expect(playbackOnly.transcribeRecording).toBeUndefined();
+
+      window.__HR_AI_CONFIG__ = { cvChatTranscription: true };
+      const transcriptionOnly = TestBed.createComponent(CvChatPageComponent).componentInstance;
+      expect(transcriptionOnly.playbackPreview).toBeFalse();
+      expect(transcriptionOnly.microphonePreview).toBeTrue();
+      expect(transcriptionOnly.transcribeRecording).toBeDefined();
+    } finally {
+      window.__HR_AI_CONFIG__ = config;
+      Object.assign(environment, { cvChatPlaybackPreview, cvChatMicrophonePreview });
+    }
+  });
+
   it('uses the browser locale for recovery even when a different reply language is selected', () => {
     browserLanguage.and.returnValue('fr-FR');
     const frenchFixture = TestBed.createComponent(CvChatPageComponent);

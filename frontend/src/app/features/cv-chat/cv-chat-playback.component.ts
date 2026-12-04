@@ -10,8 +10,11 @@ export class CvChatPlayback implements OnDestroy {
   private readonly voiceTimeout: ReturnType<typeof setTimeout>;
 
   constructor() {
-    // Prime the browser's voice list when playback controls mount, not on the first Play click.
+    // getVoices() can initially return an empty list even when the OS has matching voices.
+    // Subscribe before the first read so we can refresh when enumeration finishes.
     this.engine?.addEventListener('voiceschanged', this.refreshVoices);
+    // A browser with no voices may never emit voiceschanged. Recheck once after a short
+    // grace period so the UI doesn't say "Loading" indefinitely.
     this.voiceTimeout = setTimeout(() => {
       this.refreshVoices();
       this.loadingVoices.set(false);
@@ -90,6 +93,7 @@ export class CvChatPlaybackComponent implements OnDestroy {
       this.paused.set(false);
       return;
     }
+    // Refresh on each click too: the list may be ready even if the notification hasn't arrived.
     this.playback.refreshVoices();
     const voice = this.matchingVoice();
     if (!voice) {
@@ -133,6 +137,8 @@ export class CvChatPlaybackComponent implements OnDestroy {
   }
 
   playbackStatus(): string {
+    // A voice-list update changes the status only; it never queues the answer to speak.
+    // Require another explicit Play click if the recruiter clicked before voices were ready.
     if (!this.waitingForVoices()) return this.status();
     if (this.playback.loadingVoices()) return 'Loading browser voices…';
     return this.matchingVoice() ? 'Voice ready. Click Play answer to listen.' : this.noMatchingVoice();

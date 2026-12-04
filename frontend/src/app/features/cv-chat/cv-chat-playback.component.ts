@@ -2,8 +2,33 @@ import { Component, Injectable, Input, OnDestroy, inject, signal } from '@angula
 
 /** One playback session per chat page; never use the browser's potentially remote default voice. */
 @Injectable()
-export class CvChatPlayback {
+export class CvChatPlayback implements OnDestroy {
   readonly active = signal<SpeechSynthesisUtterance | null>(null);
+  readonly voices = signal<SpeechSynthesisVoice[]>([]);
+  readonly loadingVoices = signal(true);
+  private readonly engine = window.speechSynthesis;
+  private readonly voiceTimeout: ReturnType<typeof setTimeout>;
+
+  constructor() {
+    // Prime the browser's voice list when playback controls mount, not on the first Play click.
+    this.engine?.addEventListener('voiceschanged', this.refreshVoices);
+    this.voiceTimeout = setTimeout(() => {
+      this.refreshVoices();
+      this.loadingVoices.set(false);
+    }, 3_000);
+    this.refreshVoices();
+  }
+
+  readonly refreshVoices = (): void => {
+    const voices = this.engine?.getVoices() ?? [];
+    this.voices.set(voices);
+    if (voices.length) this.loadingVoices.set(false);
+  };
+
+  ngOnDestroy(): void {
+    clearTimeout(this.voiceTimeout);
+    this.engine?.removeEventListener('voiceschanged', this.refreshVoices);
+  }
 
   stop(utterance: SpeechSynthesisUtterance | null): void {
     if (!utterance || this.active() !== utterance) return;
@@ -37,7 +62,7 @@ export class CvChatPlayback {
         </select>
       </label>
     </div>
-    <p role="status">{{ status() }}</p>
+    <p role="status">{{ playbackStatus() }}</p>
   `,
 })
 export class CvChatPlaybackComponent implements OnDestroy {
@@ -45,6 +70,7 @@ export class CvChatPlaybackComponent implements OnDestroy {
   @Input() language?: string | null;
   readonly paused = signal(false);
   readonly status = signal('');
+  private readonly waitingForVoices = signal(false);
   rate = 1;
   private readonly playback = inject(CvChatPlayback);
   private utterance: SpeechSynthesisUtterance | null = null;
@@ -64,14 +90,14 @@ export class CvChatPlaybackComponent implements OnDestroy {
       this.paused.set(false);
       return;
     }
-    const language = (this.language || navigator.language || 'en').toLowerCase();
-    const localVoices = engine.getVoices().filter(voice => voice.localService === true);
-    const voice = localVoices.find(v => v.lang.toLowerCase() === language)
-      ?? localVoices.find(v => v.lang.toLowerCase().split('-')[0] === language.split('-')[0]);
+    this.playback.refreshVoices();
+    const voice = this.matchingVoice();
     if (!voice) {
-      this.status.set('No local voice is available for this language. You can still read the answer.');
+      this.waitingForVoices.set(this.playback.loadingVoices());
+      this.status.set(this.waitingForVoices() ? '' : this.noMatchingVoice());
       return;
     }
+    this.waitingForVoices.set(false);
     this.playback.stop(this.playback.active());
     const utterance = new SpeechSynthesisUtterance(this.text);
     utterance.voice = voice;
@@ -104,6 +130,23 @@ export class CvChatPlaybackComponent implements OnDestroy {
 
   ngOnDestroy(): void {
     this.stop();
+  }
+
+  playbackStatus(): string {
+    if (!this.waitingForVoices()) return this.status();
+    if (this.playback.loadingVoices()) return 'Loading browser voices…';
+    return this.matchingVoice() ? 'Voice ready. Click Play answer to listen.' : this.noMatchingVoice();
+  }
+
+  private matchingVoice(): SpeechSynthesisVoice | undefined {
+    const language = (this.language || navigator.language || 'en').toLowerCase();
+    const localVoices = this.playback.voices().filter(voice => voice.localService === true);
+    return localVoices.find(v => v.lang.toLowerCase() === language)
+      ?? localVoices.find(v => v.lang.toLowerCase().split('-')[0] === language.split('-')[0]);
+  }
+
+  private noMatchingVoice(): string {
+    return 'No local voice is available for this language. You can still read the answer.';
   }
 
   private complete(utterance: SpeechSynthesisUtterance, status = ''): void {

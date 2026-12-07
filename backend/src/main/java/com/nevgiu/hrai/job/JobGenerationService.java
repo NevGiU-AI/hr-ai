@@ -58,6 +58,10 @@ public class JobGenerationService {
     /**
      * Approves a (possibly edited) job offer and persists it as Job.
      */
+    /**
+     * Persists the recruiter-reviewed offer in the authenticated organization. Generation produces a draft;
+     * approval is the step that creates the job record used by evaluation and the dashboard.
+     */
     public Job approveJob(ApproveJobRequest request, String organizationId) {
         GeneratedJobOffer offer = request.finalJobOffer();
         JobGenerationRequest original = request.originalRequest();

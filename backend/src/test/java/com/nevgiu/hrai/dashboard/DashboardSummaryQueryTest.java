@@ -17,6 +17,8 @@ import java.time.Instant;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
+import static com.nevgiu.hrai.dashboard.DashboardSummaryQuery.GroupBy.CANDIDATE;
+import static com.nevgiu.hrai.dashboard.DashboardSummaryQuery.GroupBy.PAIR;
 
 @DataJpaTest(properties = {
         "spring.jpa.database-platform=org.hibernate.dialect.H2Dialect",
@@ -42,7 +44,7 @@ class DashboardSummaryQueryTest {
         var first = evaluation("a", a, x, false);
         var second = evaluation("a", a, x, false);
         evaluation("a", a, x, true);
-        evaluation("a", a, y, false);
+        var third = evaluation("a", a, y, false);
         evaluation("a", b, x, true);
         evaluation("b", foreignCandidate, foreignJob, false);
         // Even a row marked with our tenant cannot count if either related record belongs elsewhere.
@@ -57,10 +59,30 @@ class DashboardSummaryQueryTest {
         assertRejected(Long.MAX_VALUE, HttpStatus.NOT_FOUND);
         assertRejected(0L, HttpStatus.BAD_REQUEST);
 
+        var pairs = query.evaluations("a", null, PAIR, 0, 1);
+        assertThat(pairs.total()).isEqualTo(query.read("a", null).currentCandidateJobPairs());
+        assertThat(pairs.items()).containsExactly(new DashboardEvaluationPage.Entry(a.getId(), y.getId(), third.getId()));
+        assertThat(query.evaluations("a", null, PAIR, 1, 1).items())
+                .containsExactly(new DashboardEvaluationPage.Entry(a.getId(), x.getId(), second.getId()));
+        var beyondLastPage = query.evaluations("a", null, PAIR, 2, 1);
+        assertThat(beyondLastPage.total()).isEqualTo(2);
+        assertThat(beyondLastPage.items()).isEmpty();
+        var byCandidate = query.evaluations("a", null, CANDIDATE, 0, 25);
+        assertThat(byCandidate.total()).isEqualTo(query.read("a", null).candidatesWithCurrentEvaluation());
+        assertThat(byCandidate.items()).containsExactlyElementsOf(pairs.items());
+        var filtered = query.evaluations("a", x.getId(), PAIR, 0, 25);
+        assertThat(filtered.total()).isEqualTo(query.read("a", x.getId()).currentCandidateJobPairs());
+        assertThat(filtered.items()).extracting(DashboardEvaluationPage.Entry::evaluationId).containsExactly(second.getId());
+        assertThatThrownBy(() -> query.evaluations("a", foreignJob.getId(), PAIR, 0, 25))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
+
         first.setInvalidatedAt(Instant.now());
         second.setInvalidatedAt(Instant.now());
         evaluations.flush();
         assertThat(query.read("a", x.getId())).isEqualTo(new DashboardSummary(2, 2, 0, 0));
+        assertThat(query.evaluations("a", x.getId(), PAIR, 0, 25))
+                .isEqualTo(new DashboardEvaluationPage(0, 0, 25, java.util.List.of()));
         assertThat(query.read("a", null)).isEqualTo(new DashboardSummary(2, 2, 1, 1));
     }
 
@@ -87,6 +109,8 @@ class DashboardSummaryQueryTest {
         evaluation.setOrganizationId(tenant);
         evaluation.setCandidate(candidate);
         evaluation.setJob(job);
+        // All evaluations share a creation time so ordering must use the evaluation ID as a tie-breaker.
+        evaluation.setCreatedAt(Instant.parse("2026-01-01T00:00:00Z"));
         if (stale) evaluation.setInvalidatedAt(Instant.now());
         return evaluations.save(evaluation);
     }

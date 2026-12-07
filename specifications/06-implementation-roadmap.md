@@ -783,6 +783,30 @@ Interview takeaway: a Spring transaction rolls back database writes, not filesys
 database transactions with compensating storage actions and keeps derived-index failures separate from the
 authoritative CV update.
 
+### 5C — AI, retrieval, and speech boundaries
+
+- **Evidence selection:** Authorize the candidate inside the caller's organization before retrieval. A normalized
+  query can improve multilingual recall but cannot widen that scope. Merge and deduplicate semantic matches, then
+  keep only bounded evidence for the current document and source version. Reprocessing can leave a temporary gap
+  before replacement chunks are indexed; old chunks are rejected rather than used during that gap.
+- **Answer generation:** In the single-candidate path, a successful semantic lookup with no eligible evidence
+  returns `INSUFFICIENT_EVIDENCE` without calling the answer model. A failed primary lookup is a gateway error;
+  failure of the optional normalized lookup can still leave usable original-query matches. The backend builds
+  citations from the evidence it actually supplied. A valid citation is traceable, but it does not prove that
+  every claim follows from the excerpt or that an unmentioned skill is absent.
+- **Speech input:** The opt-in endpoint accepts bounded WebM audio, decodes it with FFmpeg, checks the decoded
+  duration, and sends WAV audio to OpenAI without attaching the active conversation or candidate context. The
+  recording itself may still contain sensitive information. The endpoint returns draft text; it does not send
+  a chat message. The recruiter can edit the draft before sending it.
+- **Speech output:** Playback is independently enabled. It uses only voices the browser marks as local, prefers an
+  exact language match, then accepts a regional variant of the same language. Without a reply language, it uses
+  the browser preference. No remote voice fallback or autoplay is used; if voices are still loading, the recruiter
+  must click Play again once a matching voice is ready.
+
+Interview takeaway: tenant authorization constrains retrieval, source-version checks constrain freshness, and
+citation validation constrains which evidence can be referenced. These are separate controls and none alone
+guarantees factual correctness.
+
 ### Phase-wide checklist
 
 - [ ] Inventory backend and frontend production code by business capability and integration boundary.

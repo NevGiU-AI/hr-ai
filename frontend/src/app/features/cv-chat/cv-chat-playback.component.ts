@@ -146,6 +146,7 @@ export class CvChatPlaybackComponent implements OnDestroy {
   }
 
   private matchingVoice(): SpeechSynthesisVoice | undefined {
+    // Without an explicit reply language, use the browser preference; playback does not detect the text's language.
     const language = (this.language || navigator.language || 'en').toLowerCase();
     // Use only voices the browser marks as local to the device. Never fall back to
     // a remote voice: unlike microphone transcription, playback needs no provider request.

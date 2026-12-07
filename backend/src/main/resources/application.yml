@@ -80,6 +80,17 @@ spring:
         repository-type: indexed
         namespace: ${APP_REDIS_SESSION_NAMESPACE:hr-ai:session}
 
+springdoc:
+  # Keep the documentation endpoints outside /api, which is publicly routed by Caddy.
+  paths-to-match: /api/**
+  api-docs:
+    enabled: ${APP_OPENAPI_ENABLED:false}
+  swagger-ui:
+    enabled: ${APP_OPENAPI_ENABLED:false}
+    # This first slice is for inspection, not session/CSRF-aware API calls.
+    supported-submit-methods: []
+    disable-swagger-default-url: true
+
 server:
   forward-headers-strategy: framework
   servlet:

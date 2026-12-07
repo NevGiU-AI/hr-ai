@@ -110,6 +110,12 @@ objects, so the `already exists, skipping` notices are expected in that test. In
 V11's `CREATE INDEX IF NOT EXISTS` leaves the existing index in place. These local results do
 not verify staging; confirm Flyway applies V11 there before production promotion.
 
+**Deployment acceptance (7 December 2026):** The operator reported that staging and production both
+ran backend revision `7fe12044acec8f0b8c23f3fc975e0567e3905185`. Both backends and databases were
+healthy, Flyway V11 reported success, and PostgreSQL reported the partial index valid with the
+expected columns and `invalidated_at IS NULL` predicate. Protected staging BDD passed before
+promotion. These checks verify rollout and index validity, not production query latency.
+
 V11 adds no columns or data backfill. Its standard PostgreSQL index build can block writes to
 `candidate_evaluations` until the migration commits. Use the usual staging migration gate and
 choose a production rollout window that accounts for the evaluation table size.

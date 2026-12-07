@@ -79,6 +79,12 @@ public class CvDocumentImportService {
      * Imports one PDF in an independent transaction. Archive orchestration calls this separate Spring bean, ensuring
      * proxy-based transaction advice is applied and one failed entry cannot roll back successful entries.
      */
+    /**
+     * Imports one PDF in its own transaction so an archive can retain successful entries even when another fails.
+     * Duplicate detection uses the content hash within the organization, not the uploaded filename.
+     * Only a scanner-approved original is promoted. An extraction failure can still commit a failed document
+     * record and retain that clean original; a database rollback instead requires compensating file cleanup.
+     */
     @Transactional(propagation = Propagation.REQUIRES_NEW)
     public CvImportResult importPdf(String filename, String contentType, byte[] content, CvDocumentSource source,
                                     String organizationId) {

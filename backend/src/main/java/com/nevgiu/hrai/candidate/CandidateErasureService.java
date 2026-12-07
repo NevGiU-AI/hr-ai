@@ -61,6 +61,7 @@ public class CandidateErasureService {
         }
 
         List<StagedCvDeletion> stagedOriginals = new ArrayList<>();
+        // Register before the first move: if staging a later file fails, rollback must restore earlier moves too.
         registerFileCompletion(candidateId, actor, stagedOriginals);
         try {
             for (CvDocument document : candidateDocuments) {
@@ -106,6 +107,7 @@ public class CandidateErasureService {
             audit.candidateErasure(SecurityEventType.CANDIDATE_ERASED, SecurityEventOutcome.SUCCESS,
                     actor, candidateId, "storedOriginalsDeleted=" + stagedOriginals.size());
         } catch (RuntimeException exception) {
+            // This runs after commit. A failed purge can leave staged bytes; it cannot undo the database erasure.
             log.error("Unable to purge staged originals after candidate erasure for candidateId={}", candidateId);
             audit.candidateErasure(SecurityEventType.CANDIDATE_ERASURE_FAILED, SecurityEventOutcome.FAILURE,
                     actor, candidateId, "reason=purge-failed");

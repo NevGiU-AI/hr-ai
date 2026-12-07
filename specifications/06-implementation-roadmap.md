@@ -764,6 +764,25 @@ Interview takeaway: distinguish authentication (who is signed in), authorization
 protection (whether a state-changing browser request supplied the expected token). The Angular route guard is a
 navigation aid, not the authorization boundary.
 
+### 5B — CV lifecycle and storage boundaries
+
+- **Import:** Identify duplicates by PDF content hash within the organization. Quarantine new bytes, scan them,
+  and promote only clean originals. A scanner outage rejects the import; it does not bypass scanning. Each archive
+  entry has its own import transaction. Low-quality extraction can produce a review record, and an extraction I/O
+  error can produce a failed record while retaining the clean original. Those are committed outcomes, not rollbacks.
+- **Reprocess:** Reload the stored original and rescan it. Acquire the candidate lock before the document lock,
+  matching candidate erasure. If the replacement text fails quality checks, keep the previous extraction. On success,
+  replace text and page provenance and invalidate current evaluations in the same transaction. Semantic indexing is
+  separate: when enabled, it runs against committed evidence, and an indexing failure does not undo the CV update.
+- **Delete:** Original-file retention is not full candidate erasure. Retention expires the binary while preserving
+  candidate data, extracted text, and evaluations. Full erasure checks legal hold, stages originals in a recoverable
+  namespace, and removes candidate records and their dependants. After commit, purge staged files; on rollback,
+  attempt to restore them. A purge failure after commit can leave staged bytes even though database records are gone.
+
+Interview takeaway: a Spring transaction rolls back database writes, not filesystem changes. The workflow pairs
+database transactions with compensating storage actions and keeps derived-index failures separate from the
+authoritative CV update.
+
 ### Phase-wide checklist
 
 - [ ] Inventory backend and frontend production code by business capability and integration boundary.

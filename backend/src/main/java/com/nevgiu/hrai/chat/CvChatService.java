@@ -129,6 +129,8 @@ public class CvChatService {
                     candidateId, organizationId, "CITATION_COVERAGE", 0);
             return CvChatResponse.controlled(CvChatAnswerKind.INSUFFICIENT_EVIDENCE, INSUFFICIENT_EVIDENCE_MESSAGE);
         }
+        // A recognized reference ties the answer to supplied material; it does not prove that the excerpt
+        // supports every claim in the model's prose.
         return new CvChatResponse(CvChatAnswerKind.ANSWER, normalizedAnswer, citations);
     }
 

@@ -55,6 +55,11 @@ class CvChatEvidenceService {
         return new CandidateIdentity(candidate.getId(), candidate.getName(), candidate.getCurrentTitle());
     }
 
+    /**
+     * Selects evidence for an authorized candidate. With semantic retrieval enabled and a current document present,
+     * no eligible chunks means an empty result, not a fallback to raw CV text. A failure of the primary vector lookup
+     * instead surfaces as a gateway error so callers can distinguish missing evidence from unavailable retrieval.
+     */
     @Transactional(readOnly = true)
     List<CvChatEvidence> find(Long candidateId, String question, String organizationId) {
         Candidate candidate = authorizedCandidate(candidateId, organizationId);

@@ -37,22 +37,28 @@ public class DashboardSummaryQuery {
     private static final String EVALUATIONS_SQL = """
             with ranked as (
                 select e.id as evaluation_id, e.candidate_id, e.job_id, e.created_at,
+                    -- Group by candidate alone (constant 0), or by candidate and job.
+                    -- Rank the newest current evaluation first, using its ID to break timestamp ties.
                     row_number() over (
                         partition by e.candidate_id, case when :onePerCandidate then 0 else e.job_id end
                         order by e.created_at desc nulls last, e.id desc
                     ) as position
                 %s
             ), totals as (
+                -- Count the surviving groups before pagination so this total matches the corresponding card.
+                -- Check job visibility independently: an authorized job may have no current evaluations.
                 select count(*) as total,
                     exists (select 1 from jobs where id = :jobId and organization_id = :tenant) as visible_job
                 from ranked where position = 1
             ), page_rows as (
+                -- Use a stable order across pages, including when creation timestamps tie.
                 select evaluation_id, candidate_id, job_id, created_at
                 from ranked where position = 1
                 order by created_at desc nulls last, evaluation_id desc
                 limit :size offset :offset
             )
             select totals.total, totals.visible_job, p.evaluation_id, p.candidate_id, p.job_id
+            -- Keep the metadata row even if the requested page has no entries.
             from totals left join page_rows p on true
             order by p.created_at desc nulls last, p.evaluation_id desc
             """.formatted(CURRENT_SCOPE);

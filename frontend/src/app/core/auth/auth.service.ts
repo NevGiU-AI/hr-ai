@@ -17,6 +17,8 @@ export class AuthService {
   get user(): AuthUser | null { return this.session.user; }
 
   constructor() {
+    // Revalidate known sessions on the timer and on return to the window. Ignore overlapping
+    // triggers; the interceptor handles 401 before the inner catch keeps this stream alive.
     merge(
       timer(5_000, 5_000),
       fromEvent(window, 'focus'),
@@ -46,6 +48,7 @@ export class AuthService {
         // remains valid. Keep an already authenticated SPA session usable so that transient infrastructure failure is
         // not presented as a logout. With no cached identity (for example, a fresh browser load), propagate the error:
         // the guard must not invent an authenticated user that the backend has not confirmed.
+        // This only preserves the current UI state; the server still authorizes each API request.
         if (this.session.user !== null) return of(true);
         return throwError(() => error);
       }),
@@ -64,6 +67,7 @@ export class AuthService {
       switchMap(() => this.http.post<void>(`${this.apiUrl}/auth/logout`, {})),
       tap(() => this.session.expire(true, false)),
       catchError((error) => {
+        // Clear this tab's local state, but surface the failure: server-side logout is unconfirmed.
         this.session.expire(true, false);
         return throwError(() => error);
       }),

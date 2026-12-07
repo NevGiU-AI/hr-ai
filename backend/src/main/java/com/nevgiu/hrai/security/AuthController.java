@@ -65,10 +65,14 @@ public class AuthController {
             Authentication authentication = authenticationManager.authenticate(
                     UsernamePasswordAuthenticationToken.unauthenticated(request.email(), request.password()));
             AppUserPrincipal principal = (AppUserPrincipal) authentication.getPrincipal();
+            // CSRF bootstrap creates a pre-login session. Rotate its ID to prevent session fixation
+            // while preserving its attributes, including the session-backed CSRF token.
             servletRequest.changeSessionId();
             SecurityContext context = SecurityContextHolder.createEmptyContext();
             context.setAuthentication(authentication);
             SecurityContextHolder.setContext(context);
+            // The holder serves this request; the repository makes the identity available on later requests.
+            // Save before pruning so session-limit enforcement runs after context persistence is requested.
             contexts.saveContext(context, servletRequest, servletResponse);
             int expiredSessions = sessions.expireOldestBeyondLimit(
                     principal.username(), sessionPolicy.maximumSessions());

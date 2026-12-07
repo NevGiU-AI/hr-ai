@@ -33,6 +33,12 @@ interface EvaluationPage {
     candidateName?: string | null; jobTitle?: string | null; evaluatedAt?: string | null;
   }[];
 }
+interface CoveragePage {
+  total: number;
+  page: number;
+  size: number;
+  items: { candidateId: number; candidateName: string | null }[];
+}
 
 @Component({
   selector: 'app-dashboard',
@@ -54,6 +60,15 @@ export class DashboardComponent {
     switchMap(visible => visible ? timer(0, REFRESH_MS) : of()),
   );
   private readonly drillDown = new BehaviorSubject<{ group: Group; jobId: string; page: number } | null>(null);
+  private readonly coverageSelection = new BehaviorSubject<{ jobId: string; page: number } | null>(null);
+  readonly coverage$ = this.coverageSelection.pipe(switchMap(selection => {
+    if (!selection) return of(null);
+    return this.http.get<CoveragePage>(`${this.base}/unevaluated-candidates`, { params: selection }).pipe(
+      map(data => ({ data, failed: false })),
+      catchError(() => of({ data: null, failed: true })),
+      startWith({ data: null, failed: false }),
+    );
+  }));
   readonly jobs$ = inject(CvIngestionService).getJobs().pipe(catchError(() => of(null)));
 
   // Reset the snapshot on filter changes so an old job's counts are never shown as the new job's.
@@ -94,12 +109,25 @@ export class DashboardComponent {
   }));
 
   setJob(jobId: string): void {
+    this.coverageSelection.next(null);
     this.drillDown.next(null);
     this.filter.next(jobId);
   }
 
   openEvaluations(group: Group): void {
+    this.coverageSelection.next(null);
     this.drillDown.next({ group, jobId: this.filter.value, page: 0 });
+  }
+
+  openCoverage(page = 0): void {
+    const jobId = this.filter.value;
+    if (!jobId || page < 0) return;
+    this.drillDown.next(null);
+    this.coverageSelection.next({ jobId, page });
+  }
+
+  closeCoverage(): void {
+    this.coverageSelection.next(null);
   }
 
   changePage(page: number): void {

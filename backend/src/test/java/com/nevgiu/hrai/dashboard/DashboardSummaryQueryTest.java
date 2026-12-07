@@ -54,6 +54,14 @@ class DashboardSummaryQueryTest {
 
         assertThat(query.read("a", null)).isEqualTo(new DashboardSummary(2, 2, 1, 2));
         assertThat(query.read("a", x.getId())).isEqualTo(new DashboardSummary(2, 2, 1, 1));
+        var coverage = query.unevaluatedCandidates("a", x.getId(), 0, 1);
+        assertThat(coverage.total()).isEqualTo(1);
+        assertThat(coverage.items()).containsExactly(new DashboardCoveragePage.Entry(b.getId(), b.getName()));
+        assertThat(query.unevaluatedCandidates("a", x.getId(), 1, 1))
+                .isEqualTo(new DashboardCoveragePage(1, 1, 1, java.util.List.of()));
+        assertThatThrownBy(() -> query.unevaluatedCandidates("a", foreignJob.getId(), 0, 25))
+                .isInstanceOfSatisfying(ResponseStatusException.class,
+                        error -> assertThat(error.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND));
         assertThat(query.read("empty", null)).isEqualTo(new DashboardSummary(0, 0, 0, 0));
         assertRejected(foreignJob.getId(), HttpStatus.NOT_FOUND);
         assertRejected(Long.MAX_VALUE, HttpStatus.NOT_FOUND);
@@ -83,6 +91,7 @@ class DashboardSummaryQueryTest {
         second.setInvalidatedAt(Instant.now());
         evaluations.flush();
         assertThat(query.read("a", x.getId())).isEqualTo(new DashboardSummary(2, 2, 0, 0));
+        assertThat(query.unevaluatedCandidates("a", x.getId(), 0, 25).total()).isEqualTo(2);
         assertThat(query.evaluations("a", x.getId(), PAIR, 0, 25))
                 .isEqualTo(new DashboardEvaluationPage(0, 0, 25, java.util.List.of()));
         assertThat(query.read("a", null)).isEqualTo(new DashboardSummary(2, 2, 1, 1));

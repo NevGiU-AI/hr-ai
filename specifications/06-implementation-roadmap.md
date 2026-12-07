@@ -826,6 +826,28 @@ guarantees factual correctness.
 Interview takeaway: decide what one row in the result represents before writing the aggregate. Evaluation rows
 are history; the dashboard measures candidates and candidate–job pairs instead.
 
+### 5E — Angular dashboard state and accessibility
+
+- **Selection vs. events:** A `BehaviorSubject` holds the selected job and the open drill-down state.
+  A plain `Subject` carries manual refresh clicks, which should not replay when switching jobs.
+  Changing jobs closes the old drill-downs, resets the summary snapshot, and uses `switchMap` to
+  unsubscribe from the previous request stream. Pagination changes the requested page, not the job or grouping.
+- **Polling and recovery:** The Page Visibility API stops automatic ticks while the tab is hidden and
+  starts a new cycle on return, with an immediate tick followed by 30-second intervals. Hiding the
+  tab does not cancel a request already in flight. `exhaustMap` drops refresh triggers during an
+  active read instead of queueing duplicates. Failed reads keep the last successful counts and timestamp
+  for that job; the separate stale timer uses that timestamp and does not need another response to fire.
+- **Keyboard and screen reader:** The template uses a labeled native select, buttons for actions,
+  links for navigation, and column headers with `scope="col"`. Status and alert roles distinguish
+  loading, stale counts, and result totals from failures. Drill-downs are inline sections: closing
+  removes them without explicitly returning focus to the opener. The evaluation link identifies the
+  candidate and the exact evaluation separately; scrolling to the entry is not the same as moving keyboard focus.
+- **Narrow layout:** The metric cards stack at small widths. The evaluation table keeps its table
+  semantics and scrolls inside its responsive wrapper when needed.
+
+Interview takeaway: use `switchMap` when a new selection makes older work irrelevant and
+`exhaustMap` when duplicate refresh triggers should be ignored until the current read finishes.
+
 ### Phase-wide checklist
 
 - [ ] Inventory backend and frontend production code by business capability and integration boundary.

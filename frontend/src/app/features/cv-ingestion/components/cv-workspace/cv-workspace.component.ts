@@ -525,6 +525,11 @@ export class CvWorkspaceComponent implements OnInit {
           this.candidateDetails = details;
           this.evaluationHistory = evaluations;
           this.metadataDraft = null;
+          // Dashboard links arrive through this initial details/history load, not the post-evaluation refresh.
+          // Resolve the anchor only against the requested candidate's authorized evaluation history.
+          if (this.linkedEvaluationId !== null && evaluations.some(item => item.id === this.linkedEvaluationId)) {
+            this.pendingComparisonCitationFragment = 'evaluation-' + this.linkedEvaluationId;
+          }
           this.scrollToPendingComparisonCitation();
         },
         error: (error) => this.handleError(error),
@@ -668,14 +673,7 @@ export class CvWorkspaceComponent implements OnInit {
       return;
     }
     this.service.getEvaluationHistory(this.selectedCandidateId).subscribe({
-      next: (items) => {
-        this.evaluationHistory = items;
-        // Resolve only against the candidate's authorized history, after it has loaded.
-        if (this.linkedEvaluationId !== null && items.some(item => item.id === this.linkedEvaluationId)) {
-          this.pendingComparisonCitationFragment = 'evaluation-' + this.linkedEvaluationId;
-          this.scrollToPendingComparisonCitation();
-        }
-      },
+      next: (items) => this.evaluationHistory = items,
       error: (error) => this.handleError(error),
     });
   }

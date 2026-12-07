@@ -1,7 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, fakeAsync, TestBed, tick } from '@angular/core/testing';
 import { By } from '@angular/platform-browser';
-import { provideRouter } from '@angular/router';
+import { ActivatedRoute, convertToParamMap, provideRouter } from '@angular/router';
 import { of, Subject, throwError } from 'rxjs';
 import { Candidate, CandidateDetails, CvArchiveImportResult, CvImportResult, EvaluationHistoryItem,
   EvaluationResponse, Job } from '../../models/cv-ingestion.models';
@@ -71,6 +71,29 @@ describe('CvWorkspaceComponent', () => {
     expect(service.getCandidateDetails).toHaveBeenCalledOnceWith(7);
     expect(service.getEvaluationHistory).toHaveBeenCalledOnceWith(7);
   });
+
+  it('opens and scrolls to the linked evaluation on the initial history load', fakeAsync(() => {
+    const snapshot = TestBed.inject(ActivatedRoute).snapshot;
+    spyOnProperty(snapshot, 'queryParamMap', 'get').and.returnValue(convertToParamMap({ candidateId: '7' }));
+    snapshot.fragment = 'evaluation-42';
+    const history = new Subject<EvaluationHistoryItem[]>();
+    service.getEvaluationHistory.and.returnValue(history);
+    spyOn(window.history, 'replaceState');
+    const linked = TestBed.createComponent(CvWorkspaceComponent);
+    linked.detectChanges();
+
+    history.next([{ ...historyItem(), id: 41 }, { ...historyItem(), id: 42 }]);
+    history.complete();
+    linked.detectChanges();
+
+    const target: HTMLDetailsElement = linked.nativeElement.querySelector('#evaluation-42');
+    const other: HTMLDetailsElement = linked.nativeElement.querySelector('#evaluation-41');
+    const scroll = spyOn(target, 'scrollIntoView');
+    tick();
+    expect(target.open).toBeTrue();
+    expect(other.open).toBeFalse();
+    expect(scroll).toHaveBeenCalledOnceWith({ behavior: 'auto', block: 'start' });
+  }));
 
   it('rejects a non-PDF selection', () => {
     const input = document.createElement('input');

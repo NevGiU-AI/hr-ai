@@ -54,6 +54,118 @@ because the Job Y evaluation is current.
   staging with a representative tenant dataset. Record dataset size and test conditions before
   claiming acceptance. These are implementation targets, not measured results.
 
+### Phase 4B: PostgreSQL query-plan validation
+
+The summary and evaluation drill-down SQL ran on local PostgreSQL 16 against temporary synthetic
+tables (10 organizations, 100,000 candidates, 1,000 jobs, and 300,000 evaluations). The tables
+contained repeat and invalidated evaluations and were rolled back after testing; no application rows
+or indexes were changed. For the measured organization the summary returned 100 jobs, 10,000 candidates,
+10,000 evaluated candidates, and 20,000 pairs. The single-job filter kept the first two totals unchanged
+and returned 200 evaluated candidates and 200 pairs. Both drill-down groupings reconciled with the summary.
+
+Single observed `EXPLAIN (ANALYZE, BUFFERS)` execution times, rounded to milliseconds:
+
+| Query shape | Primary keys only | With partial evaluation index |
+| --- | ---: | ---: |
+| Unfiltered summary | 1,738 ms | 395 ms |
+| Unfiltered pair drill-down, first 25 | 1,595 ms | 103 ms |
+| Single-job summary | 1,315 ms | 197 ms |
+| Single-job pair drill-down, first 25 | 1,372 ms | 2 ms |
+| Unfiltered candidate drill-down, first 25 | 1,472 ms | Not measured |
+| Single-job candidate drill-down, first 25 | 1,234 ms | Not measured |
+
+Without a supporting index, PostgreSQL scanned the evaluation table even for the single-job filter.
+The experimental partial index on `(organization_id, job_id, candidate_id) WHERE invalidated_at IS NULL`
+changed the evaluation access path to an index scan. For the single-job case it read 300 qualifying
+evaluation rows, rather than scanning the full table. This supports evaluating that index for a
+migration; it does not establish a production latency target. The two runs used separate temporary
+fixtures and SQL literals, not deployed JDBC prepared statements or the complete Flyway schema.
+Validate the migration and review plans with the real schema before rollout. These observations are
+not end-to-end dashboard latency or percentile measurements.
+
+#### Read the PostgreSQL diagnostic commands
+
+- `ANALYZE candidate_evaluations;` collects table statistics that PostgreSQL uses to estimate
+  how many rows a filter will match. Run it after loading the synthetic fixture so the planner
+  has statistics for the data actually under test.
+- `EXPLAIN SELECT ...;` shows the chosen execution plan without running the SELECT. The row
+  counts and costs are estimates. Check whether the plan uses a sequential scan or an index.
+- `EXPLAIN (ANALYZE, BUFFERS) SELECT ...;` executes the query and adds measured timing, actual
+  row counts, and buffer activity to the plan. Here `ANALYZE` means run and measure the query,
+  not collect table statistics.
+
+Buffers are database pages PostgreSQL accesses during execution. A **hit** means the page was
+already in PostgreSQL's buffer cache. A **read** means PostgreSQL loaded it into that cache; it
+does not necessarily mean physical disk I/O, because the operating system may have cached it.
+These fixtures use temporary tables, so look for `Buffers: local ...` for their table and index
+pages. Compare the access path, actual rows and time, and buffer counts together: the plan shows
+how PostgreSQL found the rows, while the buffer counts help explain how many pages it touched.
+
+#### Reproduce the synthetic fixture and plan comparison
+
+Run this in `psql` on a local PostgreSQL 16 instance, not staging or production. The fixture
+uses only session-local tables and no real candidate data or provider calls. Keep the session open
+for plan collection, then run `ROLLBACK;`.
+
+```sql
+BEGIN;
+SET LOCAL search_path = pg_temp, pg_catalog;
+CREATE TEMP TABLE candidates (id bigint PRIMARY KEY, organization_id text NOT NULL);
+CREATE TEMP TABLE jobs (id bigint PRIMARY KEY, organization_id text NOT NULL);
+CREATE TEMP TABLE candidate_evaluations (
+    id bigint PRIMARY KEY, organization_id text NOT NULL, candidate_id bigint NOT NULL,
+    job_id bigint NOT NULL, created_at timestamptz, invalidated_at timestamptz
+);
+
+-- generate_series emits one integer per row; AS series(n) names that column n.
+-- Subtract 1 before integer division so IDs 1–10,000 all map to tenant-0.
+INSERT INTO candidates
+SELECT n, 'tenant-' || ((n - 1) / 10000)
+FROM generate_series(1, 100000) AS series(n);
+
+INSERT INTO jobs
+SELECT n, 'tenant-' || ((n - 1) / 100)
+FROM generate_series(1, 1000) AS series(n);
+
+INSERT INTO candidate_evaluations
+SELECT (c.id - 1) * 3 + k, c.organization_id, c.id,
+       -- Keep both job IDs in the same organization. k=2 picks the next job,
+       -- wrapping within the tenant's 100 jobs; k=3 repeats the first job.
+       ((c.id - 1) / 10000) * 100
+           + ((c.id - 1 + CASE WHEN k = 2 THEN 1 ELSE 0 END) % 100) + 1,
+       timestamptz '2026-01-01 00:00Z' + k * interval '1 minute',
+       -- Invalidate the repeat evaluation for every fifth candidate.
+       CASE WHEN k = 3 AND c.id % 5 = 0 THEN timestamptz '2026-02-01 00:00Z' END
+FROM candidates c
+CROSS JOIN generate_series(1, 3) AS evaluation_number(k);
+
+ANALYZE candidates;
+ANALYZE jobs;
+ANALYZE candidate_evaluations;
+```
+
+The cross join gives three evaluations per candidate: **100,000 × 3 = 300,000** across all
+ten organizations. The measured organization, `tenant-0`, has 30,000 evaluation rows:
+28,000 current and 2,000 invalidated. Deduplication yields 20,000 distinct current pairs.
+
+1. Use the queries from
+   [`DashboardSummaryQuery`](../backend/src/main/java/com/nevgiu/hrai/dashboard/DashboardSummaryQuery.java),
+   substituting `CURRENT_SCOPE` into each query. Use `'tenant-0'` for `:tenant`, and compare
+   `NULL::bigint` with `1::bigint` for `:jobId`. For the drill-down use size 25, offset 0,
+   and both values of `:onePerCandidate`. Check the totals before prefixing the queries with
+   `EXPLAIN (ANALYZE, BUFFERS)`.
+2. Roll back, recreate the same fixture in a second session, and add this experimental index on
+   the temporary table before collecting the summary and pair drill-down plans:
+
+   ```sql
+   CREATE INDEX ON pg_temp.candidate_evaluations (organization_id, job_id, candidate_id)
+   WHERE invalidated_at IS NULL;
+   ANALYZE pg_temp.candidate_evaluations;
+   ```
+
+3. Roll back the second session as well. Compare the evaluation access path and execution time,
+   keeping the literal-parameter and synthetic-schema limitations above in mind.
+
 ## Required components
 
 ### CV evaluation

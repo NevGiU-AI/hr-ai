@@ -24,12 +24,15 @@ public class DashboardSummaryQuery {
 
     private static final String SQL = """
             select
+                -- Job selection scopes evaluation counts, not these two organization-wide totals.
                 (select count(*) from jobs where organization_id = :tenant) as approved_jobs,
                 (select count(*) from candidates where organization_id = :tenant) as candidate_records,
+                -- A candidate can contribute several pairs but only one evaluated-candidate count.
                 count(distinct pairs.candidate_id) as evaluated_candidates,
                 count(*) as current_pairs,
                 exists (select 1 from jobs where id = :jobId and organization_id = :tenant) as visible_job
             from (
+                -- Reruns append rows; count each current candidate-job combination only once.
                 select distinct e.candidate_id, e.job_id
                 %s
             ) pairs
@@ -93,6 +96,10 @@ public class DashboardSummaryQuery {
             from totals left join page_rows p on true order by p.id
             """;
 
+    /**
+     * Returns organization candidate records without a current evaluation for the selected job.
+     * This is a coverage gap, not an applicant list: no application to that job is required.
+     */
     public DashboardCoveragePage unevaluatedCandidates(String tenant, long jobId, int page, int size) {
         var parameters = page(scope(tenant, jobId), page, size);
         return jdbc.query(COVERAGE_SQL, parameters, rs -> {

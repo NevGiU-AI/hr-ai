@@ -44,6 +44,12 @@ public class CvEvaluationService {
         this.evaluationRepository = evaluationRepository;
     }
 
+    /**
+     * Evaluates a candidate against a stored job after resolving both within the same organization.
+     * The model supplies component scores and an explanation; the server validates the scores and
+     * weights and computes the composite before saving. A successful rerun appends a row rather
+     * than replacing or invalidating previous rows for the pair.
+     */
     public EvaluationResponse evaluateCandidate(EvaluationRequest request, String organizationId) {
         Candidate candidate = candidateRepository.findByIdAndOrganizationId(request.candidateId(), organizationId)
                 .orElseThrow(() -> new EvaluationException(HttpStatus.NOT_FOUND, "Candidate not found"));

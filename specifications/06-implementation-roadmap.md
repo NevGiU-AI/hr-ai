@@ -807,6 +807,25 @@ Interview takeaway: tenant authorization constrains retrieval, source-version ch
 citation validation constrains which evidence can be referenced. These are separate controls and none alone
 guarantees factual correctness.
 
+### 5D — Jobs, evaluations, and dashboard
+
+- **Jobs:** Generation returns a draft. Approval saves the recruiter-reviewed offer in the authenticated
+  organization. The dashboard counts persisted jobs, not draft generations.
+- **Evaluations:** Resolve the candidate and saved job in the caller's organization before calling the model.
+  Validate the component scores and weights before computing the composite in Java. A rerun adds a history row;
+  it does not mark earlier rows invalid. Successful CV reprocessing invalidates the candidate's current rows
+  without deleting the evaluation history.
+- **Dashboard:** A current evaluation has no invalidation timestamp; current does not mean latest. The summary
+  counts distinct candidates and distinct candidate–job pairs, so reruns do not inflate either card. The
+  drill-down picks the latest current row per group, breaking timestamp ties by evaluation ID. Selecting a job
+  scopes evaluation metrics, while job and candidate totals remain organization-wide. Coverage means organization
+  candidates with no current evaluation for that job, not applicants to that job.
+- **Read consistency:** Each summary uses one SQL statement for a consistent view of its counts. Cards and
+  drill-downs are separate requests, so a save or invalidation between them can legitimately change the totals.
+
+Interview takeaway: decide what one row in the result represents before writing the aggregate. Evaluation rows
+are history; the dashboard measures candidates and candidate–job pairs instead.
+
 ### Phase-wide checklist
 
 - [ ] Inventory backend and frontend production code by business capability and integration boundary.

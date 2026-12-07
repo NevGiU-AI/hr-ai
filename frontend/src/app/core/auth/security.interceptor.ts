@@ -15,6 +15,7 @@ export const securityInterceptor: HttpInterceptorFn = (request, next) => {
   return next(secured).pipe(
     catchError((error: HttpErrorResponse) => {
       const isLoginRequest = request.url.endsWith('/auth/login');
+      // Bad login credentials are a form error, not a notification that a session expired.
       if (error.status === 401 && !isLoginRequest) session.expire(true, true);
       return throwError(() => error);
     }),

@@ -748,6 +748,24 @@ focused production checks, and recorded acceptance before the next dependent sli
 
 ## Phase 5 - Complete the codebase-wide source-documentation review
 
+### 5A — Security and session boundaries
+
+Reviewed and documented the Spring Security and Angular session flow: the browser sends a session cookie and proves
+possession of a separate, session-backed CSRF token on protected write requests. Login rotates the session ID and
+saves the authenticated context for subsequent requests. Redis session revocation and oldest-session pruning act on
+the principal's indexed sessions; pruning is not an atomic concurrency limit.
+
+Angular periodically revalidates the signed-in user and checks again when the recruiter returns to the tab.
+A non-login 401 expires the local session; preserving a previously confirmed user when revalidation fails for
+another reason only keeps the UI usable. The backend still authorizes every protected request. Clearing local state
+after a failed logout does not prove that the server invalidated the session.
+
+Interview takeaway: distinguish authentication (who is signed in), authorization (what that user may do), and CSRF
+protection (whether a state-changing browser request supplied the expected token). The Angular route guard is a
+navigation aid, not the authorization boundary.
+
+### Phase-wide checklist
+
 - [ ] Inventory backend and frontend production code by business capability and integration boundary.
 - [ ] Add missing Javadoc to public contracts whose inputs, outputs, errors, side effects, or security rules are not
   evident from types and names.

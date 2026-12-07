@@ -30,6 +30,8 @@ public class SecurityConfig {
 
     @Bean
     SecurityFilterChain securityFilterChain(HttpSecurity http, SecurityAuditService securityAuditService) throws Exception {
+        // The browser sends the session cookie automatically. Unsafe requests must also prove
+        // possession of the CSRF token returned by the bootstrap endpoint, including at login.
         HttpSessionCsrfTokenRepository csrfTokens = new HttpSessionCsrfTokenRepository();
         csrfTokens.setHeaderName("X-XSRF-TOKEN");
         return http

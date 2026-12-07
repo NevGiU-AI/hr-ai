@@ -732,8 +732,9 @@ focused production checks, and recorded acceptance before the next dependent sli
 
 ## Phase 4 - Build the dashboard
 
-- [ ] Define metric semantics and freshness targets.
-- [ ] Implement aggregate APIs and database indexes.
+- [x] Define metric semantics and freshness targets.
+- [x] Implement the initial aggregate APIs, evaluation drill-down reads, and supporting index.
+  V11 passed staging and production deployment checks; see the [dashboard validation record](./05-interactive-dashboard.md#validate-the-v11-index-on-the-migrated-schema).
 - [ ] Build filterable dashboard widgets and drill-down navigation.
 - [ ] Add near-real-time updates and resilient UI states.
 - [ ] Add evidence-backed AI insights.

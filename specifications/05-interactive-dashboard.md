@@ -102,6 +102,14 @@ six plans. Execution times were 16.5 ms for the unfiltered summary and 7.6 ms fo
 summary; both filtered drill-downs were under 1 ms. This fixture has fewer rows per organization
 than the earlier experiment, so these numbers are not a direct before-and-after comparison.
 
+The operator's local rerun on 7 December 2026 also passed on PostgreSQL 16.11:
+2 tests ran, with zero failures, errors, or skips. Flyway reached V11 both when upgrading from V7
+and when adopting an existing schema. Maven's project-root discovery warning did not prevent
+execution. During the adoption test, Flyway intentionally replays migrations over existing schema
+objects, so the `already exists, skipping` notices are expected in that test. In particular,
+V11's `CREATE INDEX IF NOT EXISTS` leaves the existing index in place. These local results do
+not verify staging; confirm Flyway applies V11 there before production promotion.
+
 V11 adds no columns or data backfill. Its standard PostgreSQL index build can block writes to
 `candidate_evaluations` until the migration commits. Use the usual staging migration gate and
 choose a production rollout window that accounts for the evaluation table size.

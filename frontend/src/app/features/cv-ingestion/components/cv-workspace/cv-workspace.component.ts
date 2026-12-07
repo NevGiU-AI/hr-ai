@@ -47,6 +47,7 @@ export class CvWorkspaceComponent implements OnInit {
   private readonly auth = inject(AuthService);
   private readonly route = inject(ActivatedRoute);
   private pendingComparisonCitationFragment: string | null = null;
+  linkedEvaluationId: number | null = null;
 
   pdfFile: File | null = null;
   archiveFile: File | null = null;
@@ -113,6 +114,10 @@ export class CvWorkspaceComponent implements OnInit {
     const candidateId = Number(this.route.snapshot.queryParamMap.get('candidateId'));
     const preferredCandidateId = Number.isSafeInteger(candidateId) && candidateId > 0 ? candidateId : null;
     const fragment = this.route.snapshot.fragment;
+    if (preferredCandidateId && fragment && /^evaluation-\d+$/.test(fragment)) {
+      const evaluationId = Number(fragment.slice('evaluation-'.length));
+      if (Number.isSafeInteger(evaluationId) && evaluationId > 0) this.linkedEvaluationId = evaluationId;
+    }
     // Cross-page chat citations include both the owning candidate and a constrained local anchor. Load the candidate
     // first; loadCandidateDetails scrolls only after Angular has rendered the cited document card.
     if (preferredCandidateId && fragment
@@ -663,7 +668,14 @@ export class CvWorkspaceComponent implements OnInit {
       return;
     }
     this.service.getEvaluationHistory(this.selectedCandidateId).subscribe({
-      next: (items) => this.evaluationHistory = items,
+      next: (items) => {
+        this.evaluationHistory = items;
+        // Resolve only against the candidate's authorized history, after it has loaded.
+        if (this.linkedEvaluationId !== null && items.some(item => item.id === this.linkedEvaluationId)) {
+          this.pendingComparisonCitationFragment = 'evaluation-' + this.linkedEvaluationId;
+          this.scrollToPendingComparisonCitation();
+        }
+      },
       error: (error) => this.handleError(error),
     });
   }

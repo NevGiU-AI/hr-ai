@@ -362,7 +362,8 @@
       </div>
       <p class="text-muted" *ngIf="!evaluationHistory.length">This candidate has not been evaluated yet.</p>
       <div class="d-grid gap-3" *ngIf="evaluationHistory.length">
-        <details class="history-card border rounded p-3" *ngFor="let item of evaluationHistory; trackBy: trackEvaluation">
+        <details class="history-card border rounded p-3" *ngFor="let item of evaluationHistory; trackBy: trackEvaluation"
+                 [id]="'evaluation-' + item.id" [open]="item.id === linkedEvaluationId">
           <summary class="d-flex flex-wrap align-items-center gap-3">
             <span class="d-flex flex-column me-auto">
               <strong>{{ item.jobTitle }}</strong>

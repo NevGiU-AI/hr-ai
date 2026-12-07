@@ -69,12 +69,18 @@
         @if (result.items.length) {
           <div class="table-responsive">
             <table class="table">
-              <thead><tr><th scope="col">Candidate</th><th scope="col">Job ID</th><th scope="col">Evaluation ID</th></tr></thead>
+              <thead><tr><th scope="col">Candidate</th><th scope="col">Job</th><th scope="col">Evaluation</th></tr></thead>
               <tbody>
                 @for (item of result.items; track item.evaluationId) {
                   <tr>
-                    <td><a routerLink="/candidates/import" [queryParams]="{ candidateId: item.candidateId }">Candidate {{ item.candidateId }}</a></td>
-                    <td>{{ item.jobId }}</td><td>{{ item.evaluationId }}</td>
+                    <td><a routerLink="/candidates/import" [queryParams]="{ candidateId: item.candidateId }">{{ item.candidateName?.trim() || 'Candidate ' + item.candidateId }}</a></td>
+                    <td>{{ item.jobTitle?.trim() || 'Job ' + item.jobId }}</td>
+                    <td>
+                      <a routerLink="/candidates/import" [queryParams]="{ candidateId: item.candidateId }"
+                         [fragment]="'evaluation-' + item.evaluationId">
+                        View evaluation@if (item.evaluatedAt) { <span> · {{ item.evaluatedAt | date:'mediumDate' }}</span> }
+                      </a>
+                    </td>
                   </tr>
                 }
               </tbody>

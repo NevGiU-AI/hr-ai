@@ -57,9 +57,13 @@ public class DashboardSummaryQuery {
                 order by created_at desc nulls last, evaluation_id desc
                 limit :size offset :offset
             )
-            select totals.total, totals.visible_job, p.evaluation_id, p.candidate_id, p.job_id
+            select totals.total, totals.visible_job, p.evaluation_id, p.candidate_id, p.job_id,
+                c.name as candidate_name, j.title as job_title, p.created_at
             -- Keep the metadata row even if the requested page has no entries.
             from totals left join page_rows p on true
+            -- Fetch display labels only for the selected page without changing grouping or totals.
+            left join candidates c on c.id = p.candidate_id and c.organization_id = :tenant
+            left join jobs j on j.id = p.job_id and j.organization_id = :tenant
             order by p.created_at desc nulls last, p.evaluation_id desc
             """.formatted(CURRENT_SCOPE);
 
@@ -97,8 +101,11 @@ public class DashboardSummaryQuery {
             do {
                 long evaluationId = rs.getLong("evaluation_id");
                 if (!rs.wasNull()) {
+                    var createdAt = rs.getTimestamp("created_at");
                     items.add(new DashboardEvaluationPage.Entry(
-                            rs.getLong("candidate_id"), rs.getLong("job_id"), evaluationId));
+                            rs.getLong("candidate_id"), rs.getLong("job_id"), evaluationId,
+                            rs.getString("candidate_name"), rs.getString("job_title"),
+                            createdAt == null ? null : createdAt.toInstant()));
                 }
             } while (rs.next());
             return new DashboardEvaluationPage(total, page, size, java.util.List.copyOf(items));

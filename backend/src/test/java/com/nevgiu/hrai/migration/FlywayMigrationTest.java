@@ -43,8 +43,12 @@ class FlywayMigrationTest {
                 + "('00000000-0000-0000-0000-000000000000', 'Legacy answer', 'ASSISTANT', CURRENT_TIMESTAMP, 2)");
 
         Flyway cleanDatabase = flyway(false);
-        // V8 restores the visible timeline; V9 and V10 add nullable outcome and language metadata.
-        assertThat(cleanDatabase.migrate().migrationsExecuted).isEqualTo(3);
+        // V8 restores the timeline, V9/V10 add metadata, and V11 adds the dashboard index.
+        assertThat(cleanDatabase.migrate().migrationsExecuted).isEqualTo(4);
+        assertThat(count("SELECT COUNT(*) FROM pg_indexes "
+                + "WHERE indexname = 'idx_candidate_evaluations_dashboard_current' "
+                + "AND indexdef LIKE '%(organization_id, job_id, candidate_id)%' "
+                + "AND indexdef LIKE '%WHERE (invalidated_at IS NULL)%'")).isEqualTo(1);
         assertThat(count("SELECT COUNT(*) FROM cv_chat_messages "
                 + "WHERE conversation_id = '00000000-0000-0000-0000-000000000000'")).isEqualTo(2);
         assertThat(count("SELECT COUNT(*) FROM cv_chat_messages "
@@ -163,9 +167,9 @@ class FlywayMigrationTest {
                 + "CHECK (outcome IN ('SUCCESS'))");
 
         Flyway existingDatabase = flyway(true);
-        assertThat(existingDatabase.migrate().migrationsExecuted).isEqualTo(10);
-        // Baseline version 0 plus migrations V1–V10 must be recorded after adopting the existing schema.
-        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success")).isEqualTo(11);
+        assertThat(existingDatabase.migrate().migrationsExecuted).isEqualTo(11);
+        // Baseline version 0 plus migrations V1–V11 must be recorded after adopting the existing schema.
+        assertThat(count("SELECT COUNT(*) FROM flyway_schema_history WHERE success")).isEqualTo(12);
         assertThat(count("SELECT COUNT(*) FROM pg_constraint "
                 + "WHERE conrelid = 'security_audit_events'::regclass AND contype = 'c'"))
                 .isEqualTo(0);

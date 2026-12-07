@@ -742,7 +742,7 @@ focused production checks, and recorded acceptance before the next dependent sli
 - [x] Validate accessibility, usability, and initial load, then promote the accepted revision (4F).
   See the [staging and production evidence](./05-interactive-dashboard.md#phase-4f-acceptance).
 
-**Status:** Phase 4 is complete for the initial dashboard release. Phase 5 is next.
+**Status:** Phase 4 is complete for the initial dashboard release.
 
 **Exit condition:** Recruiters can monitor roles and candidate evaluations and reach source records from every aggregate view.
 
@@ -848,20 +848,24 @@ are history; the dashboard measures candidates and candidate–job pairs instead
 Interview takeaway: use `switchMap` when a new selection makes older work irrelevant and
 `exhaustMap` when duplicate refresh triggers should be ignored until the current read finishes.
 
-### Phase-wide checklist
+### 5F — Regression and closeout
 
-- [ ] Inventory backend and frontend production code by business capability and integration boundary.
-- [ ] Add missing Javadoc to public contracts whose inputs, outputs, errors, side effects, or security rules are not
-  evident from types and names.
-- [ ] Document tenant isolation, authorization, privacy, transaction, locking, rollback compensation, idempotency,
-  scheduling, external storage, Redis, ClamAV, AI-provider, and future OCR boundaries where the reason is non-obvious.
-- [ ] Document complex Angular state synchronization and security-sensitive presentation rules.
-- [ ] Remove inaccurate or redundant comments discovered during the review; do not comment trivial accessors or
-  self-explanatory implementation details.
-- [ ] Run the complete backend and frontend regression suites after the review.
+Phase 5 is complete for the source-documentation scope in 5A–5E. The review focused on non-obvious contracts,
+side effects, and integration boundaries, not on commenting every method. The documentation changes did not
+change runtime behavior.
 
-**Exit condition:** Non-obvious public contracts and technical or business boundaries are documented accurately across
-the codebase, redundant commentary is absent, and regression tests pass.
+Local regression on merged revision `6e6011274aac0d8d7c82f7c85a3eb0f3cacc2f05` (PR #326):
+
+| Check | Command | Result |
+| --- | --- | --- |
+| Backend (from `backend/`) | `mvn -B -ntp clean verify` | 465 reported: 451 passed, 14 skipped, 0 failures, 0 errors |
+| Frontend (from `frontend/`) | `npm test -- --watch=false` | 167 passed in Chrome Headless |
+| Frontend production build (from `frontend/`) | `npm run build -- --configuration=production` | Passed with non-blocking stylesheet and bundle-budget warnings |
+
+Surefire reports confirm 12 paid provider cases were skipped with `RUN_AI_EVALUATIONS=false` and two
+optional browser-recording fixture cases were skipped because `cvChatBrowserRecordingDir` was not set.
+These are not passes. Staging BDD was not rerun for this documentation closeout. The separate paid
+provider review remains deferred until after Swagger/OpenAPI. Next: Phase 6.
 
 ## Phase 6 - Publish backend Swagger/OpenAPI documentation
 

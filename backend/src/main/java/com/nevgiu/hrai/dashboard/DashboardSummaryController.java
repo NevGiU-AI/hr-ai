@@ -25,4 +25,15 @@ public class DashboardSummaryController {
         return ResponseEntity.ok().cacheControl(CacheControl.noStore())
                 .body(query.read(actor.organizationId(), jobId));
     }
+
+    @GetMapping("/api/dashboard/evaluations")
+    public ResponseEntity<DashboardEvaluationPage> evaluations(
+            @AuthenticationPrincipal AppUserPrincipal actor,
+            @RequestParam(required = false) Long jobId,
+            @RequestParam(defaultValue = "PAIR") DashboardSummaryQuery.GroupBy groupBy,
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "25") int size) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(query.evaluations(actor.organizationId(), jobId, groupBy, page, size));
+    }
 }

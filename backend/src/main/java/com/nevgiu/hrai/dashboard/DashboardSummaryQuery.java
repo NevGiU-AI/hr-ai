@@ -7,9 +7,20 @@ import org.springframework.stereotype.Repository;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Types;
+import java.util.ArrayList;
 
 @Repository
 public class DashboardSummaryQuery {
+    public enum GroupBy { PAIR, CANDIDATE }
+
+    private static final String CURRENT_SCOPE = """
+            from candidate_evaluations e
+            join candidates c on c.id = e.candidate_id and c.organization_id = :tenant
+            join jobs j on j.id = e.job_id and j.organization_id = :tenant
+            where e.organization_id = :tenant and e.invalidated_at is null
+              and (:jobId is null or e.job_id = :jobId)
+            """;
+
     private static final String SQL = """
             select
                 (select count(*) from jobs where organization_id = :tenant) as approved_jobs,
@@ -19,13 +30,32 @@ public class DashboardSummaryQuery {
                 exists (select 1 from jobs where id = :jobId and organization_id = :tenant) as visible_job
             from (
                 select distinct e.candidate_id, e.job_id
-                from candidate_evaluations e
-                join candidates c on c.id = e.candidate_id and c.organization_id = :tenant
-                join jobs j on j.id = e.job_id and j.organization_id = :tenant
-                where e.organization_id = :tenant and e.invalidated_at is null
-                  and (:jobId is null or e.job_id = :jobId)
+                %s
             ) pairs
-            """;
+            """.formatted(CURRENT_SCOPE);
+
+    private static final String EVALUATIONS_SQL = """
+            with ranked as (
+                select e.id as evaluation_id, e.candidate_id, e.job_id, e.created_at,
+                    row_number() over (
+                        partition by e.candidate_id, case when :onePerCandidate then 0 else e.job_id end
+                        order by e.created_at desc nulls last, e.id desc
+                    ) as position
+                %s
+            ), totals as (
+                select count(*) as total,
+                    exists (select 1 from jobs where id = :jobId and organization_id = :tenant) as visible_job
+                from ranked where position = 1
+            ), page_rows as (
+                select evaluation_id, candidate_id, job_id, created_at
+                from ranked where position = 1
+                order by created_at desc nulls last, evaluation_id desc
+                limit :size offset :offset
+            )
+            select totals.total, totals.visible_job, p.evaluation_id, p.candidate_id, p.job_id
+            from totals left join page_rows p on true
+            order by p.created_at desc nulls last, p.evaluation_id desc
+            """.formatted(CURRENT_SCOPE);
 
     private final NamedParameterJdbcTemplate jdbc;
 
@@ -34,18 +64,51 @@ public class DashboardSummaryQuery {
     }
 
     public DashboardSummary read(String tenant, Long jobId) {
-        if (jobId != null && jobId < 1) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job ID must be positive.");
-        }
-        var parameters = new MapSqlParameterSource("tenant", tenant).addValue("jobId", jobId, Types.BIGINT);
+        var parameters = scope(tenant, jobId);
         // All counts share one SQL snapshot. The linked tenant checks also exclude inconsistent legacy rows.
         // Validate the optional job against that same snapshot; absent and foreign jobs are indistinguishable.
         return jdbc.queryForObject(SQL, parameters, (rs, row) -> {
-            if (jobId != null && !rs.getBoolean("visible_job")) {
-                throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Job not found.");
-            }
+            requireVisibleJob(jobId, rs.getBoolean("visible_job"));
             return new DashboardSummary(rs.getLong("approved_jobs"), rs.getLong("candidate_records"),
                     rs.getLong("evaluated_candidates"), rs.getLong("current_pairs"));
         });
+    }
+
+    public DashboardEvaluationPage evaluations(String tenant, Long jobId, GroupBy groupBy, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use a nonnegative page and a size from 1 to 100.");
+        }
+        var parameters = scope(tenant, jobId)
+                .addValue("onePerCandidate", groupBy == GroupBy.CANDIDATE)
+                .addValue("size", size)
+                .addValue("offset", (long) page * size);
+        // The left join preserves the total even for a page beyond the last matching row.
+        return jdbc.query(EVALUATIONS_SQL, parameters, rs -> {
+            rs.next();
+            requireVisibleJob(jobId, rs.getBoolean("visible_job"));
+            long total = rs.getLong("total");
+            var items = new ArrayList<DashboardEvaluationPage.Entry>();
+            do {
+                long evaluationId = rs.getLong("evaluation_id");
+                if (!rs.wasNull()) {
+                    items.add(new DashboardEvaluationPage.Entry(
+                            rs.getLong("candidate_id"), rs.getLong("job_id"), evaluationId));
+                }
+            } while (rs.next());
+            return new DashboardEvaluationPage(total, page, size, java.util.List.copyOf(items));
+        });
+    }
+
+    private MapSqlParameterSource scope(String tenant, Long jobId) {
+        if (jobId != null && jobId < 1) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Job ID must be positive.");
+        }
+        return new MapSqlParameterSource("tenant", tenant).addValue("jobId", jobId, Types.BIGINT);
+    }
+
+    private void requireVisibleJob(Long jobId, boolean visible) {
+        if (jobId != null && !visible) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Job not found.");
+        }
     }
 }

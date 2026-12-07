@@ -737,8 +737,10 @@ focused production checks, and recorded acceptance before the next dependent sli
   V11 passed staging and production deployment checks; see the [dashboard validation record](./05-interactive-dashboard.md#validate-the-v11-index-on-the-migrated-schema).
 - [ ] Build filterable dashboard widgets and drill-down navigation.
 - [x] Add visibility-aware summary refresh and resilient summary states (4D staging smoke test passed).
-- [ ] Add evidence-backed AI insights.
-- [ ] Validate accessibility, usability, and the 3-second target.
+- [x] Add the initial evidence-backed observation: deterministic evaluation coverage (4E staging accepted).
+  Generated AI insights are outside this first dashboard release.
+- [ ] Validate accessibility, usability, and the 3-second target, then promote the accepted revision (4F).
+  Follow the [dashboard validation and release checklist](./05-interactive-dashboard.md#phase-4f-dashboard-validation-and-release).
 
 **Exit condition:** Recruiters can monitor roles and candidate evaluations and reach source records from every aggregate view.
 

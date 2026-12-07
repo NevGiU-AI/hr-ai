@@ -61,9 +61,11 @@ class DashboardSummaryQueryTest {
 
         var pairs = query.evaluations("a", null, PAIR, 0, 1);
         assertThat(pairs.total()).isEqualTo(query.read("a", null).currentCandidateJobPairs());
-        assertThat(pairs.items()).containsExactly(new DashboardEvaluationPage.Entry(a.getId(), y.getId(), third.getId()));
+        assertThat(pairs.items()).containsExactly(new DashboardEvaluationPage.Entry(a.getId(), y.getId(), third.getId(),
+                a.getName(), y.getTitle(), third.getCreatedAt()));
         assertThat(query.evaluations("a", null, PAIR, 1, 1).items())
-                .containsExactly(new DashboardEvaluationPage.Entry(a.getId(), x.getId(), second.getId()));
+                .containsExactly(new DashboardEvaluationPage.Entry(a.getId(), x.getId(), second.getId(),
+                        a.getName(), x.getTitle(), second.getCreatedAt()));
         var beyondLastPage = query.evaluations("a", null, PAIR, 2, 1);
         assertThat(beyondLastPage.total()).isEqualTo(2);
         assertThat(beyondLastPage.items()).isEmpty();
@@ -95,12 +97,14 @@ class DashboardSummaryQueryTest {
     private Candidate candidate(String tenant) {
         var candidate = new Candidate();
         candidate.setOrganizationId(tenant);
+        candidate.setName("Candidate in " + tenant);
         return candidates.save(candidate);
     }
 
     private Job job(String tenant) {
         var job = new Job();
         job.setOrganizationId(tenant);
+        job.setTitle("Approved role in " + tenant);
         return jobs.save(job);
     }
 

@@ -147,8 +147,8 @@ for plan collection, then run `ROLLBACK;`.
 ```sql
 BEGIN;
 SET LOCAL search_path = pg_temp, pg_catalog;
-CREATE TEMP TABLE candidates (id bigint PRIMARY KEY, organization_id text NOT NULL);
-CREATE TEMP TABLE jobs (id bigint PRIMARY KEY, organization_id text NOT NULL);
+CREATE TEMP TABLE candidates (id bigint PRIMARY KEY, organization_id text NOT NULL, name text);
+CREATE TEMP TABLE jobs (id bigint PRIMARY KEY, organization_id text NOT NULL, title text);
 CREATE TEMP TABLE candidate_evaluations (
     id bigint PRIMARY KEY, organization_id text NOT NULL, candidate_id bigint NOT NULL,
     job_id bigint NOT NULL, created_at timestamptz, invalidated_at timestamptz
@@ -156,11 +156,11 @@ CREATE TEMP TABLE candidate_evaluations (
 
 -- generate_series emits one integer per row; AS series(n) names that column n.
 -- Subtract 1 before integer division so IDs 1–10,000 all map to tenant-0.
-INSERT INTO candidates
+INSERT INTO candidates (id, organization_id)
 SELECT n, 'tenant-' || ((n - 1) / 10000)
 FROM generate_series(1, 100000) AS series(n);
 
-INSERT INTO jobs
+INSERT INTO jobs (id, organization_id)
 SELECT n, 'tenant-' || ((n - 1) / 100)
 FROM generate_series(1, 1000) AS series(n);
 
@@ -215,6 +215,15 @@ To smoke-test with DevTools open, observe summary requests while the dashboard i
 tabs for 30 seconds, then return and confirm an immediate request. Block the summary request
 after a successful load and click **Refresh counts**: verify that the counts and timestamp remain
 visible and a refresh warning appears. Unblock the request, retry, and verify recovery.
+
+Staging smoke checks passed after PR #316: polling paused while hidden and resumed on return;
+blocking the summary kept the previous counts and timestamp, and retry recovered after unblocking.
+
+The drill-down response includes candidate name, job title, and the selected evaluation's timestamp.
+Display labels are fetched in the same SQL statement after pagination, so there is no request per
+row and totals do not change. Missing names or titles fall back to IDs. To smoke-test, open each
+evaluation drill-down with and without a job filter and verify the total against its card.
+Click **View evaluation** and confirm the candidate workspace opens and expands the matching history entry.
 
 ## Required components
 

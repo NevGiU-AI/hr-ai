@@ -28,7 +28,10 @@ interface EvaluationPage {
   total: number;
   page: number;
   size: number;
-  items: { candidateId: number; jobId: number; evaluationId: number }[];
+  items: {
+    candidateId: number; jobId: number; evaluationId: number;
+    candidateName?: string | null; jobTitle?: string | null; evaluatedAt?: string | null;
+  }[];
 }
 
 @Component({

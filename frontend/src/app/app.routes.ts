@@ -51,5 +51,10 @@ export const routes: Routes = [
         loadComponent: () => import('./features/cv-chat/cv-chat-page.component')
             .then((m) => m.CvChatPageComponent),
     },
+    {
+        path: "dashboard",
+        canActivate: [authGuard],
+        loadComponent: () => import('./features/dashboard/dashboard.component').then((m) => m.DashboardComponent),
+    },
     { path: "**", redirectTo: "jobs/job-offer" },
 ];

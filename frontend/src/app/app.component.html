@@ -8,6 +8,8 @@
     <a routerLink="/jobs/job-listing" routerLinkActive="active">Approved jobs</a>
     <a routerLink="/candidates/import" routerLinkActive="active">CVs & Evaluation</a>
     <a *ngIf="user.roles.includes('ADMIN') || user.roles.includes('RECRUITER') || user.roles.includes('REVIEWER')"
+       routerLink="/dashboard" routerLinkActive="active">Dashboard</a>
+    <a *ngIf="user.roles.includes('ADMIN') || user.roles.includes('RECRUITER') || user.roles.includes('REVIEWER')"
        routerLink="/chat" routerLinkActive="active">CV chat</a>
     <a routerLink="/account/password" routerLinkActive="active">Change password</a>
     <a *ngIf="user.roles.includes('ADMIN')" routerLink="/admin/users" routerLinkActive="active">Users</a>

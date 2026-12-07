@@ -1,0 +1,87 @@
+<section class="container py-4" aria-labelledby="dashboard-title">
+  <h1 id="dashboard-title">Recruitment dashboard</h1>
+  <p>Organization totals and current evaluations. A job filter applies only to evaluation counts.</p>
+
+  <label for="dashboard-job" class="form-label">Approved job</label>
+  <select id="dashboard-job" class="form-select mb-3" #job (change)="setJob(job.value)">
+    <option value="">All approved jobs</option>
+    @for (option of jobs$ | async; track option.id) {
+      <option [value]="option.id">{{ option.title }}</option>
+    }
+  </select>
+
+  @if (summary$ | async; as summary) {
+    @if (summary.failed) {
+      <p role="alert">Dashboard counts could not be loaded.</p>
+      <button class="btn btn-outline-secondary" type="button" (click)="setJob(job.value)">Retry</button>
+    } @else {
+      @if (summary.data; as counts) {
+      <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
+        <div class="col"><article class="card h-100 card-body">
+          <h2 class="h5">Approved jobs</h2>
+          <p class="fs-2">{{ counts.approvedJobs | number }}</p>
+          <a routerLink="/jobs/job-listing">View approved jobs</a>
+        </article></div>
+        <div class="col"><article class="card h-100 card-body">
+          <h2 class="h5">Candidate records</h2>
+          <p class="fs-2">{{ counts.candidateRecords | number }}</p>
+          <a routerLink="/candidates/import">View candidate records</a>
+        </article></div>
+        <div class="col"><article class="card h-100 card-body">
+          <h2 class="h5">Candidates with a current evaluation</h2>
+          <p class="fs-2">{{ counts.candidatesWithCurrentEvaluation | number }}</p>
+          <button type="button" class="btn btn-outline-primary" (click)="openEvaluations('CANDIDATE')">
+            View evaluated candidates
+          </button>
+        </article></div>
+        <div class="col"><article class="card h-100 card-body">
+          <h2 class="h5">Current candidate–job pairs</h2>
+          <p class="fs-2">{{ counts.currentCandidateJobPairs | number }}</p>
+          <button type="button" class="btn btn-outline-primary" (click)="openEvaluations('PAIR')">
+            View evaluated pairs
+          </button>
+        </article></div>
+      </div>
+    } @else {
+      <p role="status">Loading dashboard counts…</p>
+      }
+    }
+  }
+
+  @if (evaluations$ | async; as selection) {
+    <section class="mt-4" aria-labelledby="dashboard-evaluation-title">
+      <h2 id="dashboard-evaluation-title" class="h4">
+        {{ selection.group === 'PAIR' ? 'Current candidate–job pairs' : 'Candidates with a current evaluation' }}
+      </h2>
+      <button type="button" class="btn btn-outline-secondary mb-2" (click)="closeEvaluations()">Close results</button>
+      @if (selection.failed) {
+        <p role="alert">Evaluation records could not be loaded.</p>
+      } @else {
+        @if (selection.data; as result) {
+        <p role="status">{{ result.total | number }} matching records</p>
+        @if (result.items.length) {
+          <div class="table-responsive">
+            <table class="table">
+              <thead><tr><th scope="col">Candidate</th><th scope="col">Job ID</th><th scope="col">Evaluation ID</th></tr></thead>
+              <tbody>
+                @for (item of result.items; track item.evaluationId) {
+                  <tr>
+                    <td><a routerLink="/candidates/import" [queryParams]="{ candidateId: item.candidateId }">Candidate {{ item.candidateId }}</a></td>
+                    <td>{{ item.jobId }}</td><td>{{ item.evaluationId }}</td>
+                  </tr>
+                }
+              </tbody>
+            </table>
+          </div>
+        }
+        <button type="button" class="btn btn-outline-secondary me-2" [disabled]="result.page === 0"
+                (click)="changePage(result.page - 1)">Previous page</button>
+        <button type="button" class="btn btn-outline-secondary" [disabled]="(result.page + 1) * result.size >= result.total"
+                (click)="changePage(result.page + 1)">Next page</button>
+      } @else {
+        <p role="status">Loading evaluation records…</p>
+        }
+      }
+    </section>
+  }
+</section>

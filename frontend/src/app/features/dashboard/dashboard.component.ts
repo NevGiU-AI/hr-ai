@@ -1,8 +1,11 @@
-import { AsyncPipe, DecimalPipe } from '@angular/common';
+import { AsyncPipe, DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { BehaviorSubject, catchError, map, of, startWith, switchMap } from 'rxjs';
+import {
+  BehaviorSubject, Subject, catchError, distinctUntilChanged, exhaustMap, fromEvent, map, merge,
+  of, scan, startWith, switchMap, timeout, timer,
+} from 'rxjs';
 import { environment } from '../../../environments/environments';
 import { CvIngestionService } from '../cv-ingestion/services/cv-ingestion.service';
 
@@ -13,6 +16,14 @@ interface Summary {
   candidatesWithCurrentEvaluation: number;
   currentCandidateJobPairs: number;
 }
+interface SummaryState {
+  data: Summary | null;
+  failed: boolean;
+  updatedAt: number | null;
+}
+const INITIAL_SUMMARY: SummaryState = { data: null, failed: false, updatedAt: null };
+const REFRESH_MS = 30_000;
+const STALE_MS = 60_000;
 interface EvaluationPage {
   total: number;
   page: number;
@@ -23,24 +34,49 @@ interface EvaluationPage {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [AsyncPipe, DecimalPipe, RouterLink],
+  imports: [AsyncPipe, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './dashboard.component.html',
 })
 export class DashboardComponent {
   private readonly http = inject(HttpClient);
+  private readonly document = inject(DOCUMENT);
   private readonly base = `${environment.apiUrl}/dashboard`;
   private readonly filter = new BehaviorSubject('');
+  private readonly refreshRequests = new Subject<void>();
+  private readonly automaticRefresh = fromEvent(this.document, 'visibilitychange').pipe(
+    startWith(null),
+    map(() => !this.document.hidden),
+    distinctUntilChanged(),
+    // Returning to a visible tab starts a new polling cycle with an immediate read.
+    switchMap(visible => visible ? timer(0, REFRESH_MS) : of()),
+  );
   private readonly drillDown = new BehaviorSubject<{ group: Group; jobId: string; page: number } | null>(null);
   readonly jobs$ = inject(CvIngestionService).getJobs().pipe(catchError(() => of(null)));
 
-  // The backend owns all counting rules. Cancel outdated reads when the filter changes.
+  // Reset the snapshot on filter changes so an old job's counts are never shown as the new job's.
   readonly summary$ = this.filter.pipe(switchMap(jobId =>
-    this.http.get<Summary>(`${this.base}/summary`, { params: jobId ? { jobId } : {} }).pipe(
-      map(data => ({ data, failed: false })),
-      catchError(() => of({ data: null, failed: true })),
-      startWith({ data: null, failed: false }),
+    merge(this.automaticRefresh, this.refreshRequests).pipe(
+      // Repeated refreshes do not queue or overlap; switchMap above still cancels when the job changes.
+      exhaustMap(() => this.http.get<Summary>(`${this.base}/summary`, { params: jobId ? { jobId } : {} }).pipe(
+        timeout(15_000),
+        map(data => ({ data, failed: false, updatedAt: Date.now() } satisfies SummaryState)),
+        catchError(() => of({ ...INITIAL_SUMMARY, failed: true })),
+      )),
+      scan((previous: SummaryState, next: SummaryState) => next.failed ? { ...previous, failed: true } : next,
+        INITIAL_SUMMARY),
+      startWith(INITIAL_SUMMARY),
+      // Staleness can change even if no request completes (for example while the tab is hidden).
+      switchMap(state => {
+        const remaining = state.updatedAt === null ? null : STALE_MS - (Date.now() - state.updatedAt);
+        if (remaining === null || remaining <= 0) return of({ ...state, stale: remaining !== null });
+        return timer(remaining).pipe(map(() => ({ ...state, stale: true })), startWith({ ...state, stale: false }));
+      }),
     ),
   ));
+
+  refresh(): void {
+    this.refreshRequests.next();
+  }
 
   readonly evaluations$ = this.drillDown.pipe(switchMap(selection => {
     if (!selection) return of(null);

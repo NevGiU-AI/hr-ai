@@ -16,6 +16,14 @@ public class DashboardSummaryController {
         this.query = query;
     }
 
+    @GetMapping("/api/dashboard/unevaluated-candidates")
+    public ResponseEntity<DashboardCoveragePage> unevaluatedCandidates(
+            @AuthenticationPrincipal AppUserPrincipal actor, @RequestParam long jobId,
+            @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "25") int size) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore())
+                .body(query.unevaluatedCandidates(actor.organizationId(), jobId, page, size));
+    }
+
     @GetMapping("/api/dashboard/summary")
     public ResponseEntity<DashboardSummary> summary(@AuthenticationPrincipal AppUserPrincipal actor,
                                                     @RequestParam(required = false) Long jobId) {

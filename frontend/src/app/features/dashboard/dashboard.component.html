@@ -50,9 +50,46 @@
           </button>
         </article></div>
       </div>
+      @if (job.value) {
+        <section class="card card-body mt-3" aria-labelledby="dashboard-insight">
+          <h2 id="dashboard-insight" class="h5">Evaluation coverage</h2>
+          <p>Organization candidate records without a current evaluation for this job:
+            <strong>{{ counts.candidateRecords - counts.candidatesWithCurrentEvaluation | number }}</strong>.
+          </p>
+          <p>This measures evaluation coverage, not applications or candidate suitability.</p>
+          <button type="button" class="btn btn-outline-primary align-self-start" (click)="openCoverage()">View candidate records</button>
+        </section>
+      }
     } @else if (!summary.failed) {
       <p role="status">Loading dashboard counts…</p>
     }
+  }
+
+  @if (coverage$ | async; as coverage) {
+    <section class="mt-4" aria-labelledby="dashboard-coverage-title">
+      <h2 id="dashboard-coverage-title" class="h4">Candidate records without a current evaluation</h2>
+      <button type="button" class="btn btn-outline-secondary mb-2" (click)="closeCoverage()">Close coverage results</button>
+      @if (coverage.failed) {
+        <p role="alert">Coverage records could not be loaded.</p>
+      } @else {
+        @if (coverage.data; as result) {
+          <p role="status">{{ result.total | number }} matching records</p>
+          <ul>
+            @for (item of result.items; track item.candidateId) {
+              <li><a routerLink="/candidates/import" [queryParams]="{ candidateId: item.candidateId }">
+                {{ item.candidateName?.trim() || 'Candidate ' + item.candidateId }}
+              </a></li>
+            }
+          </ul>
+          <button type="button" class="btn btn-outline-secondary me-2" [disabled]="result.page === 0"
+                  (click)="openCoverage(result.page - 1)">Previous page</button>
+          <button type="button" class="btn btn-outline-secondary" [disabled]="(result.page + 1) * result.size >= result.total"
+                  (click)="openCoverage(result.page + 1)">Next page</button>
+        } @else {
+          <p role="status">Loading coverage records…</p>
+        }
+      }
+    </section>
   }
 
   @if (evaluations$ | async; as selection) {

@@ -59,6 +59,11 @@ class DashboardPostgresTest {
                         DashboardSummary expected) {
         var summary = dashboard.read("tenant-0", jobId);
         assertThat(summary).isEqualTo(expected);
+        if (jobId != null) {
+            var coverage = dashboard.unevaluatedCandidates("tenant-0", jobId, 0, 25);
+            assertThat(coverage.total()).isEqualTo(summary.candidateRecords() - summary.candidatesWithCurrentEvaluation());
+            assertThat(coverage.items()).hasSize(25);
+        }
         var parameters = new MapSqlParameterSource("tenant", "tenant-0").addValue("jobId", jobId, Types.BIGINT)
                 .addValue("size", 25).addValue("offset", 0L);
         explain(named, parameters, jobId, "SQL");

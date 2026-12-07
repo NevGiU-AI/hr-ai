@@ -8,6 +8,7 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.sql.Types;
 import java.util.ArrayList;
+import java.util.List;
 
 @Repository
 public class DashboardSummaryQuery {
@@ -69,6 +70,44 @@ public class DashboardSummaryQuery {
 
     private final NamedParameterJdbcTemplate jdbc;
 
+    private static final String COVERAGE_SQL = """
+            with missing as (
+                -- Begin with the same organization-wide candidate population as the summary.
+                -- Exclude a candidate only if the selected job has a current tenant-scoped evaluation.
+                select c.id, c.name from candidates c
+                join jobs j on j.id = :jobId and j.organization_id = :tenant
+                where c.organization_id = :tenant and not exists (
+                    select 1 from candidate_evaluations e
+                    where e.candidate_id = c.id and e.job_id = j.id
+                      and e.organization_id = :tenant and e.invalidated_at is null
+                )
+            ), totals as (
+                select count(*) as total,
+                    exists (select 1 from jobs where id = :jobId and organization_id = :tenant) as visible_job
+                from missing
+            ), page_rows as (
+                select id, name from missing order by id limit :size offset :offset
+            )
+            -- Return the total even when the requested page is empty.
+            select totals.total, totals.visible_job, p.id, p.name
+            from totals left join page_rows p on true order by p.id
+            """;
+
+    public DashboardCoveragePage unevaluatedCandidates(String tenant, long jobId, int page, int size) {
+        var parameters = page(scope(tenant, jobId), page, size);
+        return jdbc.query(COVERAGE_SQL, parameters, rs -> {
+            rs.next();
+            requireVisibleJob(jobId, rs.getBoolean("visible_job"));
+            long total = rs.getLong("total");
+            var items = new ArrayList<DashboardCoveragePage.Entry>();
+            do {
+                long id = rs.getLong("id");
+                if (!rs.wasNull()) items.add(new DashboardCoveragePage.Entry(id, rs.getString("name")));
+            } while (rs.next());
+            return new DashboardCoveragePage(total, page, size, List.copyOf(items));
+        });
+    }
+
     public DashboardSummaryQuery(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
     }
@@ -85,13 +124,8 @@ public class DashboardSummaryQuery {
     }
 
     public DashboardEvaluationPage evaluations(String tenant, Long jobId, GroupBy groupBy, int page, int size) {
-        if (page < 0 || size < 1 || size > 100) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use a nonnegative page and a size from 1 to 100.");
-        }
-        var parameters = scope(tenant, jobId)
-                .addValue("onePerCandidate", groupBy == GroupBy.CANDIDATE)
-                .addValue("size", size)
-                .addValue("offset", (long) page * size);
+        var parameters = page(scope(tenant, jobId), page, size)
+                .addValue("onePerCandidate", groupBy == GroupBy.CANDIDATE);
         // The left join preserves the total even for a page beyond the last matching row.
         return jdbc.query(EVALUATIONS_SQL, parameters, rs -> {
             rs.next();
@@ -108,8 +142,15 @@ public class DashboardSummaryQuery {
                             createdAt == null ? null : createdAt.toInstant()));
                 }
             } while (rs.next());
-            return new DashboardEvaluationPage(total, page, size, java.util.List.copyOf(items));
+            return new DashboardEvaluationPage(total, page, size, List.copyOf(items));
         });
+    }
+
+    private MapSqlParameterSource page(MapSqlParameterSource parameters, int page, int size) {
+        if (page < 0 || size < 1 || size > 100) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Use a nonnegative page and a size from 1 to 100.");
+        }
+        return parameters.addValue("size", size).addValue("offset", (long) page * size);
     }
 
     private MapSqlParameterSource scope(String tenant, Long jobId) {

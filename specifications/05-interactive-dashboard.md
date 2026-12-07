@@ -225,6 +225,21 @@ row and totals do not change. Missing names or titles fall back to IDs. To smoke
 evaluation drill-down with and without a job filter and verify the total against its card.
 Click **View evaluation** and confirm the candidate workspace opens and expands the matching history entry.
 
+### Phase 4E: first evidence-backed observation
+
+For a selected approved job, **Evaluation coverage** shows organization candidate records without
+a current evaluation for that job: candidate records minus candidates with a current evaluation,
+using the two counts from the same summary response. An invalidated evaluation does not count
+as current. This observation is deterministic: it does not call an AI provider, identify applicants,
+rank candidates, or recommend evaluations or hires.
+
+The paginated evidence read is `GET /api/dashboard/unevaluated-candidates?jobId=...&page=0&size=25`.
+It uses the same organization and current-evaluation rules. Separate requests reflect committed data
+at their respective read times, so totals can change if someone saves or invalidates an evaluation
+between reads. To smoke-test, select a job with known current and invalidated evaluations, compare the
+observation with its two source cards, and check that the drill-down links lead to the expected candidates.
+Switch jobs and verify that the old drill-down closes.
+
 ## Required components
 
 ### CV evaluation

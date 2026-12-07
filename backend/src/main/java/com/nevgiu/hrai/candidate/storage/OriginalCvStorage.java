@@ -1,5 +1,10 @@
 package com.nevgiu.hrai.candidate.storage;
 
+/**
+ * Stores original CV binaries independently of PostgreSQL. Keys are opaque storage references, not
+ * authorization checks; callers must resolve the document within the permitted organization before access.
+ * Storage operations are not rolled back with database changes, so workflows own their compensation.
+ */
 public interface OriginalCvStorage {
 
     /** Places untrusted bytes in an isolated namespace before malware scanning. */

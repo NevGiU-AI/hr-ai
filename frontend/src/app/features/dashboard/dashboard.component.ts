@@ -50,13 +50,16 @@ export class DashboardComponent {
   private readonly http = inject(HttpClient);
   private readonly document = inject(DOCUMENT);
   private readonly base = `${environment.apiUrl}/dashboard`;
+  // Keep the current selection for new subscribers and drill-down clicks. Manual refresh is an event,
+  // not state: replaying a previous click would trigger a request in a newly selected job scope.
   private readonly filter = new BehaviorSubject('');
   private readonly refreshRequests = new Subject<void>();
   private readonly automaticRefresh = fromEvent(this.document, 'visibilitychange').pipe(
     startWith(null),
     map(() => !this.document.hidden),
     distinctUntilChanged(),
-    // Returning to a visible tab starts a new polling cycle with an immediate read.
+    // Hide stops future automatic ticks, not an already-started HTTP request. Return starts a new
+    // polling cycle immediately; the request guard below still applies if a refresh is in flight.
     switchMap(visible => visible ? timer(0, REFRESH_MS) : of()),
   );
   private readonly drillDown = new BehaviorSubject<{ group: Group; jobId: string; page: number } | null>(null);
@@ -80,6 +83,8 @@ export class DashboardComponent {
         map(data => ({ data, failed: false, updatedAt: Date.now() } satisfies SummaryState)),
         catchError(() => of({ ...INITIAL_SUMMARY, failed: true })),
       )),
+      // Retain both the prior counts and their success timestamp on error. Marking failure must not
+      // make the same snapshot look fresh, and a first-load error must not look like zero counts.
       scan((previous: SummaryState, next: SummaryState) => next.failed ? { ...previous, failed: true } : next,
         INITIAL_SUMMARY),
       startWith(INITIAL_SUMMARY),
@@ -136,6 +141,7 @@ export class DashboardComponent {
   }
 
   closeEvaluations(): void {
+    // The results are inline, not modal. This removes the panel without explicitly moving focus.
     this.drillDown.next(null);
   }
 }

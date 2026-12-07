@@ -83,6 +83,24 @@ fixtures and SQL literals, not deployed JDBC prepared statements or the complete
 Validate the migration and review plans with the real schema before rollout. These observations are
 not end-to-end dashboard latency or percentile measurements.
 
+#### Read the PostgreSQL diagnostic commands
+
+- `ANALYZE candidate_evaluations;` collects table statistics that PostgreSQL uses to estimate
+  how many rows a filter will match. Run it after loading the synthetic fixture so the planner
+  has statistics for the data actually under test.
+- `EXPLAIN SELECT ...;` shows the chosen execution plan without running the SELECT. The row
+  counts and costs are estimates. Check whether the plan uses a sequential scan or an index.
+- `EXPLAIN (ANALYZE, BUFFERS) SELECT ...;` executes the query and adds measured timing, actual
+  row counts, and buffer activity to the plan. Here `ANALYZE` means run and measure the query,
+  not collect table statistics.
+
+Buffers are database pages PostgreSQL accesses during execution. A **hit** means the page was
+already in PostgreSQL's buffer cache. A **read** means PostgreSQL loaded it into that cache; it
+does not necessarily mean physical disk I/O, because the operating system may have cached it.
+These fixtures use temporary tables, so look for `Buffers: local ...` for their table and index
+pages. Compare the access path, actual rows and time, and buffer counts together: the plan shows
+how PostgreSQL found the rows, while the buffer counts help explain how many pages it touched.
+
 #### Reproduce the synthetic fixture and plan comparison
 
 Run this in `psql` on a local PostgreSQL 16 instance, not staging or production. The fixture

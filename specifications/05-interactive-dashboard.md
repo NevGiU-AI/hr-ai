@@ -80,8 +80,39 @@ changed the evaluation access path to an index scan. For the single-job case it 
 evaluation rows, rather than scanning the full table. This supports evaluating that index for a
 migration; it does not establish a production latency target. The two runs used separate temporary
 fixtures and SQL literals, not deployed JDBC prepared statements or the complete Flyway schema.
-Validate the migration and review plans with the real schema before rollout. These observations are
-not end-to-end dashboard latency or percentile measurements.
+These observations are not end-to-end dashboard latency or percentile measurements.
+
+#### Validate the V11 index on the migrated schema
+
+`V11__index_current_dashboard_evaluations.sql` implements the partial index. With Docker running,
+run the following from the backend Maven project:
+
+```powershell
+mvn -B -ntp "-Dtest=FlywayMigrationTest,DashboardPostgresTest" test
+```
+
+The tests start disposable PostgreSQL 16 containers. The migration test checks the index definition
+and Flyway replay. The dashboard test uses the full migrated schema, seeds 100 organizations and
+300,000 synthetic evaluations, checks counts through the application JDBC query methods, and collects
+plans with bound parameters. Confirm both tests ran with zero skips; Docker-unavailable runs can skip.
+
+In the local run, the selected organization had 100 approved jobs, 1,000 candidates, 1,000 evaluated
+candidates, and 2,000 pairs; job 1 had 20 evaluated candidates and 20 pairs. The index appeared in all
+six plans. Execution times were 16.5 ms for the unfiltered summary and 7.6 ms for the job-filtered
+summary; both filtered drill-downs were under 1 ms. This fixture has fewer rows per organization
+than the earlier experiment, so these numbers are not a direct before-and-after comparison.
+
+The operator's local rerun on 7 December 2026 also passed on PostgreSQL 16.11:
+2 tests ran, with zero failures, errors, or skips. Flyway reached V11 both when upgrading from V7
+and when adopting an existing schema. Maven's project-root discovery warning did not prevent
+execution. During the adoption test, Flyway intentionally replays migrations over existing schema
+objects, so the `already exists, skipping` notices are expected in that test. In particular,
+V11's `CREATE INDEX IF NOT EXISTS` leaves the existing index in place. These local results do
+not verify staging; confirm Flyway applies V11 there before production promotion.
+
+V11 adds no columns or data backfill. Its standard PostgreSQL index build can block writes to
+`candidate_evaluations` until the migration commits. Use the usual staging migration gate and
+choose a production rollout window that accounts for the evaluation table size.
 
 #### Read the PostgreSQL diagnostic commands
 

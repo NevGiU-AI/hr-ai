@@ -11,11 +11,19 @@
   </select>
 
   @if (summary$ | async; as summary) {
+    <button class="btn btn-outline-secondary mb-2" type="button" (click)="refresh()">
+      {{ summary.failed ? 'Retry counts' : 'Refresh counts' }}
+    </button>
+    @if (summary.updatedAt !== null) {
+      <p>Last updated: {{ summary.updatedAt | date:'medium' }}</p>
+    }
+    @if (summary.stale) {
+      <p role="status">Dashboard counts are stale.</p>
+    }
     @if (summary.failed) {
-      <p role="alert">Dashboard counts could not be loaded.</p>
-      <button class="btn btn-outline-secondary" type="button" (click)="setJob(job.value)">Retry</button>
-    } @else {
-      @if (summary.data; as counts) {
+      <p role="alert">{{ summary.data ? 'Refresh failed. Showing the last successful counts.' : 'Dashboard counts could not be loaded.' }}</p>
+    }
+    @if (summary.data; as counts) {
       <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
         <div class="col"><article class="card h-100 card-body">
           <h2 class="h5">Approved jobs</h2>
@@ -42,9 +50,8 @@
           </button>
         </article></div>
       </div>
-    } @else {
+    } @else if (!summary.failed) {
       <p role="status">Loading dashboard counts…</p>
-      }
     }
   }
 

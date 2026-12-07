@@ -203,6 +203,19 @@ ten organizations. The measured organization, `tenant-0`, has 30,000 evaluation 
 3. Roll back the second session as well. Compare the evaluation access path and execution time,
    keeping the literal-parameter and synthetic-schema limitations above in mind.
 
+### Phase 4D: summary refresh verification
+
+The Angular dashboard refreshes its summary every 30 seconds in a visible tab and immediately
+when the tab becomes visible again. Refreshes do not overlap. The last successful response is
+kept on failure for the current filter and marked stale at 60 seconds. Changing jobs drops
+the old snapshot so it cannot be mistaken for results under the new filter. Drill-down pages
+remain on-demand reads rather than moving underneath a recruiter during polling.
+
+To smoke-test with DevTools open, observe summary requests while the dashboard is visible, switch
+tabs for 30 seconds, then return and confirm an immediate request. Block the summary request
+after a successful load and click **Refresh counts**: verify that the counts and timestamp remain
+visible and a refresh warning appears. Unblock the request, retry, and verify recovery.
+
 ## Required components
 
 ### CV evaluation

@@ -240,6 +240,44 @@ between reads. To smoke-test, select a job with known current and invalidated ev
 observation with its two source cards, and check that the drill-down links lead to the expected candidates.
 Switch jobs and verify that the old drill-down closes.
 
+Staging smoke checks passed after PR #319: the coverage count matched the source cards and its
+drill-down, invalidated evaluations were handled correctly, and switching jobs cleared the old list.
+
+### Phase 4F: dashboard validation and release
+
+Record the staging backend and frontend revision, test date, browser, and synthetic fixture size
+(candidate records, jobs, current and invalidated evaluations). Keep the same fixture and revision
+throughout the checks. Do not copy candidate details into the acceptance record.
+
+1. **Reconcile the metrics.** With all jobs selected, verify the four summary counts against the
+   fixture. Select a job and verify that the organization totals stay unchanged and the two
+   evaluation cards and their drill-downs use the selected job. Check that the coverage count is
+   the difference between candidate records and evaluated candidates for that job. Open a row for
+   a candidate with multiple evaluations and verify the link expands and scrolls to the exact entry.
+2. **Check refresh and failures.** Confirm polling pauses when hidden and refreshes on return.
+   Block only the summary request after a successful load. Verify that the cards and last updated
+   time remain visible, the failure is announced, and the counts become stale at 60 seconds.
+   Unblock and retry; the warning and stale state should clear.
+3. **Check accessibility and responsive layout.** Use only the keyboard to select a job, refresh,
+   open and close a drill-down, paginate, and follow a candidate link. Check visible focus and that
+   a screen reader announces labels, counts, table headers, and loading/error/stale status. Check a
+   narrow viewport for readable cards and usable controls; the wider evaluation table can scroll
+   within its own container without causing page-wide horizontal overflow.
+4. **Measure initial load.** From another route in an already signed-in staging session, capture a
+   browser Performance recording as you open Dashboard. Measure from navigation to the first
+   rendered frame with all four summary values visible; exclude sign-in and background polling.
+   Record at least 30 individual durations in a quiet window under consistent conditions. Separate
+   first cold loads from repeat loads; record which cache mode and cohort are used for acceptance.
+   Sort the durations and take p95 at rank `ceil(0.95 × N)` (29th for 30 samples). The measured p95
+   must be **under 3 seconds**. SQL timings and summary request duration alone do not measure this.
+5. **Promote and smoke-test.** Require protected staging BDD for the exact revision and promote
+   the same images without rebuilding. In production, verify health, sign-in, dashboard counts,
+   job filtering, and a linked evaluation using approved test data. Record the deployed image
+   references, staging BDD result, smoke outcomes, measured p95, and any limitations before
+   marking 4F complete.
+
+4F remains open until the validation and rollout evidence is recorded.
+
 ## Required components
 
 ### CV evaluation

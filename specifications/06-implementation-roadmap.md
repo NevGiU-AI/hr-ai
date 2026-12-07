@@ -739,8 +739,10 @@ focused production checks, and recorded acceptance before the next dependent sli
 - [x] Add visibility-aware summary refresh and resilient summary states (4D staging smoke test passed).
 - [x] Add the initial evidence-backed observation: deterministic evaluation coverage (4E staging accepted).
   Generated AI insights are outside this first dashboard release.
-- [ ] Validate accessibility, usability, and the 3-second target, then promote the accepted revision (4F).
-  Follow the [dashboard validation and release checklist](./05-interactive-dashboard.md#phase-4f-dashboard-validation-and-release).
+- [x] Validate accessibility, usability, and initial load, then promote the accepted revision (4F).
+  See the [staging and production evidence](./05-interactive-dashboard.md#phase-4f-acceptance).
+
+**Status:** Phase 4 is complete for the initial dashboard release. Phase 5 is next.
 
 **Exit condition:** Recruiters can monitor roles and candidate evaluations and reach source records from every aggregate view.
 

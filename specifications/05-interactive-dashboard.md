@@ -276,7 +276,22 @@ throughout the checks. Do not copy candidate details into the acceptance record.
    references, staging BDD result, smoke outcomes, measured p95, and any limitations before
    marking 4F complete.
 
-4F remains open until the validation and rollout evidence is recorded.
+#### Phase 4F acceptance
+
+- **Release revision:** `a552c2e6ba0089a9e0f22c4e0cf25c0a09735fe6`. The operator reported matching backend
+  and frontend image tags in staging and production.
+- **Local regressions:** 167 Angular tests and 11 dashboard backend tests, including PostgreSQL, passed
+  without skips on matching application code.
+- **Staging:** The operator confirmed refresh and recovery, keyboard navigation, Windows Narrator,
+  narrow layout, and protected staging BDD passed. Earlier staging smoke checks verified metric
+  reconciliation, coverage, and exact evaluation navigation. Individual pagination and zero-result
+  outcomes were not separately reported for this revision.
+- **Initial load:** The operator supplied 32 timings, ranging from 60 to 125 ms. Nearest-rank p95
+  was 109 ms (rank 31), below the 3,000 ms target in the reported run. Fixture size and cache
+  conditions were not supplied, so this is not a production latency claim.
+- **Production:** The operator confirmed the focused smoke tests passed and reported these running images:
+  - Backend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-backend:a552c2e6ba0089a9e0f22c4e0cf25c0a09735fe6`
+  - Frontend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-frontend:a552c2e6ba0089a9e0f22c4e0cf25c0a09735fe6`
 
 ## Required components
 

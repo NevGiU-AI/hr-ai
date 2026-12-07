@@ -54,6 +54,35 @@ because the Job Y evaluation is current.
   staging with a representative tenant dataset. Record dataset size and test conditions before
   claiming acceptance. These are implementation targets, not measured results.
 
+### Phase 4B: PostgreSQL query-plan validation
+
+The summary and evaluation drill-down SQL ran on local PostgreSQL 16 against temporary synthetic
+tables (10 organizations, 100,000 candidates, 1,000 jobs, and 300,000 evaluations). The tables
+contained repeat and invalidated evaluations and were rolled back after testing; no application rows
+or indexes were changed. For the measured organization the summary returned 100 jobs, 10,000 candidates,
+10,000 evaluated candidates, and 20,000 pairs. The single-job filter kept the first two totals unchanged
+and returned 200 evaluated candidates and 200 pairs. Both drill-down groupings reconciled with the summary.
+
+Single observed `EXPLAIN (ANALYZE, BUFFERS)` execution times, rounded to milliseconds:
+
+| Query shape | Primary keys only | With partial evaluation index |
+| --- | ---: | ---: |
+| Unfiltered summary | 1,738 ms | 395 ms |
+| Unfiltered pair drill-down, first 25 | 1,595 ms | 103 ms |
+| Single-job summary | 1,315 ms | 197 ms |
+| Single-job pair drill-down, first 25 | 1,372 ms | 2 ms |
+| Unfiltered candidate drill-down, first 25 | 1,472 ms | Not measured |
+| Single-job candidate drill-down, first 25 | 1,234 ms | Not measured |
+
+Without a supporting index, PostgreSQL scanned the evaluation table even for the single-job filter.
+The experimental partial index on `(organization_id, job_id, candidate_id) WHERE invalidated_at IS NULL`
+changed the evaluation access path to an index scan. For the single-job case it read 300 qualifying
+evaluation rows, rather than scanning the full table. This supports evaluating that index for a
+migration; it does not establish a production latency target. The two runs used separate temporary
+fixtures and SQL literals, not deployed JDBC prepared statements or the complete Flyway schema.
+Validate the migration and review plans with the real schema before rollout. These observations are
+not end-to-end dashboard latency or percentile measurements.
+
 ## Required components
 
 ### CV evaluation

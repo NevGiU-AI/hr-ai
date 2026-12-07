@@ -83,6 +83,71 @@ fixtures and SQL literals, not deployed JDBC prepared statements or the complete
 Validate the migration and review plans with the real schema before rollout. These observations are
 not end-to-end dashboard latency or percentile measurements.
 
+#### Reproduce the synthetic fixture and plan comparison
+
+Run this in `psql` on a local PostgreSQL 16 instance, not staging or production. The fixture
+uses only session-local tables and no real candidate data or provider calls. Keep the session open
+for plan collection, then run `ROLLBACK;`.
+
+```sql
+BEGIN;
+SET LOCAL search_path = pg_temp, pg_catalog;
+CREATE TEMP TABLE candidates (id bigint PRIMARY KEY, organization_id text NOT NULL);
+CREATE TEMP TABLE jobs (id bigint PRIMARY KEY, organization_id text NOT NULL);
+CREATE TEMP TABLE candidate_evaluations (
+    id bigint PRIMARY KEY, organization_id text NOT NULL, candidate_id bigint NOT NULL,
+    job_id bigint NOT NULL, created_at timestamptz, invalidated_at timestamptz
+);
+
+-- generate_series emits one integer per row; AS series(n) names that column n.
+-- Subtract 1 before integer division so IDs 1–10,000 all map to tenant-0.
+INSERT INTO candidates
+SELECT n, 'tenant-' || ((n - 1) / 10000)
+FROM generate_series(1, 100000) AS series(n);
+
+INSERT INTO jobs
+SELECT n, 'tenant-' || ((n - 1) / 100)
+FROM generate_series(1, 1000) AS series(n);
+
+INSERT INTO candidate_evaluations
+SELECT (c.id - 1) * 3 + k, c.organization_id, c.id,
+       -- Keep both job IDs in the same organization. k=2 picks the next job,
+       -- wrapping within the tenant's 100 jobs; k=3 repeats the first job.
+       ((c.id - 1) / 10000) * 100
+           + ((c.id - 1 + CASE WHEN k = 2 THEN 1 ELSE 0 END) % 100) + 1,
+       timestamptz '2026-01-01 00:00Z' + k * interval '1 minute',
+       -- Invalidate the repeat evaluation for every fifth candidate.
+       CASE WHEN k = 3 AND c.id % 5 = 0 THEN timestamptz '2026-02-01 00:00Z' END
+FROM candidates c
+CROSS JOIN generate_series(1, 3) AS evaluation_number(k);
+
+ANALYZE candidates;
+ANALYZE jobs;
+ANALYZE candidate_evaluations;
+```
+
+The cross join gives three evaluations per candidate: **100,000 × 3 = 300,000** across all
+ten organizations. The measured organization, `tenant-0`, has 30,000 evaluation rows:
+28,000 current and 2,000 invalidated. Deduplication yields 20,000 distinct current pairs.
+
+1. Use the queries from
+   [`DashboardSummaryQuery`](../backend/src/main/java/com/nevgiu/hrai/dashboard/DashboardSummaryQuery.java),
+   substituting `CURRENT_SCOPE` into each query. Use `'tenant-0'` for `:tenant`, and compare
+   `NULL::bigint` with `1::bigint` for `:jobId`. For the drill-down use size 25, offset 0,
+   and both values of `:onePerCandidate`. Check the totals before prefixing the queries with
+   `EXPLAIN (ANALYZE, BUFFERS)`.
+2. Roll back, recreate the same fixture in a second session, and add this experimental index on
+   the temporary table before collecting the summary and pair drill-down plans:
+
+   ```sql
+   CREATE INDEX ON pg_temp.candidate_evaluations (organization_id, job_id, candidate_id)
+   WHERE invalidated_at IS NULL;
+   ANALYZE pg_temp.candidate_evaluations;
+   ```
+
+3. Roll back the second session as well. Compare the evaluation access path and execution time,
+   keeping the literal-parameter and synthetic-schema limitations above in mind.
+
 ## Required components
 
 ### CV evaluation

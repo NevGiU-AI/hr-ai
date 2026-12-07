@@ -248,7 +248,7 @@ pull initially failed because the app SHA was used as the Grafana tag; vendor ve
 
 - With the overlay active, public health returned HTTP 200 and public `/actuator/prometheus` returned HTTP 404.
 - The private scrape reported `up = 1`, and the provisioned Grafana panels populated.
-- The operator confirmed that stored application series were limited to the timer family and approved labels,
+- Manual verification confirmed that stored application series were limited to the timer family and approved labels,
   with no prompts, CV content, candidate IDs, or tenant IDs.
 
 This records staging wiring and privacy acceptance only. It does not establish a performance target or

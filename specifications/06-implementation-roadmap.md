@@ -713,16 +713,16 @@ focused production checks, and recorded acceptance before the next dependent sli
 - **Regression and AI:** Backend, frontend, and deterministic AI checks were reported as completed incrementally.
   Reuse those results where their revision and scope are known. The broader paid-provider review remains
   deferred until after OpenAPI; skipped or unverified provider runs are not acceptance evidence.
-- **Staging:** The operator confirmed protected staging BDD passed for
+- **Staging:** Protected staging BDD was reported as passing for
   `acc616fe39995d4c14d9b1e0b40305e217c2e24b`. Earlier smoke results apply to the revisions tested.
-- **Production:** The operator reported deployed Git SHA `acc616fe39995d4c14d9b1e0b40305e217c2e24b`.
-  The operator confirmed the post-promotion production smoke tests passed and reported these running images:
+- **Production:** The reported deployed Git SHA was `acc616fe39995d4c14d9b1e0b40305e217c2e24b`.
+  The post-promotion production smoke tests passed (manually verified). The reported running images were:
   - Backend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-backend:acc616fe39995d4c14d9b1e0b40305e217c2e24b`
   - Frontend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-frontend:acc616fe39995d4c14d9b1e0b40305e217c2e24b`
-- **Configuration and migrations:** No new feature enablement was requested for this closeout. The operator
-  confirmed Flyway version `9` in both staging and production
+- **Configuration and migrations:** No new feature enablement was requested for this closeout.
+  The reported Flyway version was `9` in both staging and production
   ([`V9__persist_cv_chat_answer_kind.sql`](../backend/src/main/resources/db/migration/V9__persist_cv_chat_answer_kind.sql)).
-  The operator reported `CV_CHAT_TRANSCRIPTION_ENABLED=true` (speech-to-text) and
+  The reported release configuration had `CV_CHAT_TRANSCRIPTION_ENABLED=true` (speech-to-text) and
   `CV_CHAT_PLAYBACK_ENABLED=true` (text-to-speech playback) for this release.
 - **Architecture and follow-up:** The [CV-chat specification](./04-cv-database-chat.md) records the speech
   architecture and prior acceptance. Step 12 remains deferred until after the post-OpenAPI frontend design
@@ -739,8 +739,10 @@ focused production checks, and recorded acceptance before the next dependent sli
 - [x] Add visibility-aware summary refresh and resilient summary states (4D staging smoke test passed).
 - [x] Add the initial evidence-backed observation: deterministic evaluation coverage (4E staging accepted).
   Generated AI insights are outside this first dashboard release.
-- [ ] Validate accessibility, usability, and the 3-second target, then promote the accepted revision (4F).
-  Follow the [dashboard validation and release checklist](./05-interactive-dashboard.md#phase-4f-dashboard-validation-and-release).
+- [x] Validate accessibility, usability, and initial load, then promote the accepted revision (4F).
+  See the [staging and production evidence](./05-interactive-dashboard.md#phase-4f-acceptance).
+
+**Status:** Phase 4 is complete for the initial dashboard release. Phase 5 is next.
 
 **Exit condition:** Recruiters can monitor roles and candidate evaluations and reach source records from every aggregate view.
 

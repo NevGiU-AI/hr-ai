@@ -960,8 +960,8 @@ the feature nor rolling it back requires rebuilding the images.
 
 ### Editable transcription: production acceptance
 
-On 2 December 2026, the operator set `CV_CHAT_TRANSCRIPTION_ENABLED=true` in production and confirmed
-that speech-to-text worked in a production smoke test. The base configuration still defaults to off
+On 2 December 2026, transcription was enabled in production with `CV_CHAT_TRANSCRIPTION_ENABLED=true`.
+Speech-to-text passed the production smoke test (manually verified). The base configuration still defaults to off
 without the explicit opt-in. This confirmation covers production functionality, not a formal
 speech-quality evaluation or expanded speech BDD coverage.
 20. Add the selected external messaging channel only after web-chat acceptance criteria pass.

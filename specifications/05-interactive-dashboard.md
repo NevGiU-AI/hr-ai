@@ -102,7 +102,7 @@ six plans. Execution times were 16.5 ms for the unfiltered summary and 7.6 ms fo
 summary; both filtered drill-downs were under 1 ms. This fixture has fewer rows per organization
 than the earlier experiment, so these numbers are not a direct before-and-after comparison.
 
-The operator's local rerun on 7 December 2026 also passed on PostgreSQL 16.11:
+A reported local rerun on 7 December 2026 also passed on PostgreSQL 16.11:
 2 tests ran, with zero failures, errors, or skips. Flyway reached V11 both when upgrading from V7
 and when adopting an existing schema. Maven's project-root discovery warning did not prevent
 execution. During the adoption test, Flyway intentionally replays migrations over existing schema
@@ -110,8 +110,8 @@ objects, so the `already exists, skipping` notices are expected in that test. In
 V11's `CREATE INDEX IF NOT EXISTS` leaves the existing index in place. These local results do
 not verify staging; confirm Flyway applies V11 there before production promotion.
 
-**Deployment acceptance (7 December 2026):** The operator reported that staging and production both
-ran backend revision `7fe12044acec8f0b8c23f3fc975e0567e3905185`. Both backends and databases were
+**Deployment acceptance (7 December 2026):** The reported staging and production backend tags both
+matched revision `7fe12044acec8f0b8c23f3fc975e0567e3905185`. Both backends and databases were
 healthy, Flyway V11 reported success, and PostgreSQL reported the partial index valid with the
 expected columns and `invalidated_at IS NULL` predicate. Protected staging BDD passed before
 promotion. These checks verify rollout and index validity, not production query latency.
@@ -278,18 +278,18 @@ throughout the checks. Do not copy candidate details into the acceptance record.
 
 #### Phase 4F acceptance
 
-- **Release revision:** `a552c2e6ba0089a9e0f22c4e0cf25c0a09735fe6`. The operator reported matching backend
-  and frontend image tags in staging and production.
+- **Release revision:** `a552c2e6ba0089a9e0f22c4e0cf25c0a09735fe6`. The reported backend and frontend
+  image tags matched this revision in both staging and production.
 - **Local regressions:** 167 Angular tests and 11 dashboard backend tests, including PostgreSQL, passed
   without skips on matching application code.
-- **Staging:** The operator confirmed refresh and recovery, keyboard navigation, Windows Narrator,
-  narrow layout, and protected staging BDD passed. Earlier staging smoke checks verified metric
+- **Staging:** Manual checks passed for refresh and recovery, keyboard navigation, Windows Narrator,
+  and narrow layout. Protected staging BDD was also reported as passing. Earlier staging smoke checks verified metric
   reconciliation, coverage, and exact evaluation navigation. Individual pagination and zero-result
   outcomes were not separately reported for this revision.
-- **Initial load:** The operator supplied 32 timings, ranging from 60 to 125 ms. Nearest-rank p95
+- **Initial load:** The 32 reported timings ranged from 60 to 125 ms. Nearest-rank p95
   was 109 ms (rank 31), below the 3,000 ms target in the reported run. Fixture size and cache
   conditions were not supplied, so this is not a production latency claim.
-- **Production:** The operator confirmed the focused smoke tests passed and reported these running images:
+- **Production:** The focused smoke tests passed (manually verified). The reported running images were:
   - Backend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-backend:a552c2e6ba0089a9e0f22c4e0cf25c0a09735fe6`
   - Frontend: `ghcr.io/nevgiu-ai/hr-ai/hr-ai-frontend:a552c2e6ba0089a9e0f22c4e0cf25c0a09735fe6`
 

@@ -1,4 +1,4 @@
-<section class="accounts-shell">
+<section class="accounts-shell brand-page">
   <header class="brand-page-hero">
     <p class="eyebrow">Security administration</p>
     <h1>User accounts</h1>
@@ -8,7 +8,7 @@
   <div class="alert alert-danger" role="alert" *ngIf="error">{{ error }}</div>
   <div class="alert alert-success" role="status" *ngIf="success">{{ success }}</div>
 
-  <section class="panel" aria-labelledby="create-account-title">
+  <section class="panel brand-panel" aria-labelledby="create-account-title">
     <h2 id="create-account-title">Create account</h2>
     <form [formGroup]="form" (ngSubmit)="submit()">
       <label>
@@ -40,17 +40,18 @@
         </label>
       </fieldset>
 
-      <button class="btn btn-primary" type="submit" [disabled]="submitting">
+      <button class="btn btn-primary brand-primary" type="submit" [disabled]="submitting">
         {{ submitting ? 'Creating…' : 'Create account' }}
       </button>
     </form>
   </section>
 
-  <section class="panel" aria-labelledby="account-list-title">
+  <section class="panel brand-panel" aria-labelledby="account-list-title">
     <h2 id="account-list-title">Organization accounts</h2>
     <p *ngIf="loading">Loading accounts…</p>
     <p *ngIf="!loading && accounts.length === 0">No accounts found.</p>
-    <div class="table-wrapper" *ngIf="!loading && accounts.length > 0">
+    <div class="table-wrapper" role="region" aria-labelledby="account-list-title" tabindex="0"
+         *ngIf="!loading && accounts.length > 0">
       <table>
         <thead><tr><th>Email</th><th>Roles</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>

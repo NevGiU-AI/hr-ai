@@ -1,4 +1,4 @@
-<section class="audit-shell">
+<section class="audit-shell brand-page">
   <header class="brand-page-hero">
     <p class="eyebrow">Security administration</p>
     <h1>Security events</h1>
@@ -7,7 +7,8 @@
   <div class="alert alert-danger" role="alert" *ngIf="error">{{ error }}</div>
   <p *ngIf="loading">Loading security events…</p>
   <p *ngIf="!loading && events.length === 0">No security events found.</p>
-  <div class="table-wrapper" *ngIf="!loading && events.length > 0">
+  <div class="table-wrapper brand-panel" role="region" aria-label="Security events table" tabindex="0"
+       *ngIf="!loading && events.length > 0">
     <table>
       <thead><tr><th>Time</th><th>Event</th><th>Outcome</th><th>Actor</th><th>Target</th><th>Details</th></tr></thead>
       <tbody><tr *ngFor="let event of events">

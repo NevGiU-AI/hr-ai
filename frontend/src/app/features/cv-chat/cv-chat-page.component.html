@@ -1,10 +1,10 @@
-<section class="chat-page">
+<section class="chat-page brand-page">
   <header class="hero brand-page-hero">
     <p class="eyebrow">{{ copy.eyebrow }}</p>
     <h1>{{ copy.heading }}</h1>
     <p>{{ copy.intro }}</p>
   </header>
-  <div class="mb-3">
+  <div class="brand-panel reply-language mb-3">
     <label for="cv-chat-response-language" class="form-label">{{ copy.replyLanguage }}</label>
     <select id="cv-chat-response-language" class="form-select w-auto" [(ngModel)]="controlledResponseLanguage"
             aria-describedby="cv-chat-response-language-hint">
@@ -54,7 +54,7 @@
     <p class="thinking" *ngIf="naturalBusy">{{ copy.finding }}</p>
   </section>
 
-  <section class="recent card" *ngIf="!conversation && recentConversations.length"
+  <section class="recent card brand-panel" *ngIf="!conversation && recentConversations.length"
            aria-labelledby="recent-conversations-title">
     <h2 id="recent-conversations-title">{{ copy.recent }}</h2>
     <div class="recent-list">
@@ -67,7 +67,7 @@
   </section>
 
   <section class="conversation-start" *ngIf="!conversation" [attr.aria-label]="copy.start">
-    <form class="discovery-composer composer" (ngSubmit)="discoverNaturally()">
+    <form class="discovery-composer composer brand-panel" (ngSubmit)="discoverNaturally()">
       <div class="scope-mode" role="radiogroup" [attr.aria-label]="copy.discoveryScope">
         <label><input type="radio" name="discoveryMode" [(ngModel)]="discoveryMode" value="NAMES" />
           {{ copy.named }}</label>
@@ -80,7 +80,7 @@
                 [placeholder]="discoveryMode === 'NAMES'
                   ? copy.namedExample
                   : copy.orgExample"></textarea>
-      <button class="btn btn-primary mt-2" type="submit"
+      <button class="btn btn-primary brand-primary mt-2" type="submit"
               [disabled]="naturalRequest.trim().length < 2 || naturalBusy">
         {{ naturalBusy ? copy.reviewing : copy.send }}
       </button>
@@ -110,7 +110,7 @@
       </div>
     </details>
 
-    <section class="scope-confirmation card" *ngIf="selectedCandidates.length"
+    <section class="scope-confirmation card brand-panel" *ngIf="selectedCandidates.length"
              aria-labelledby="confirm-conversation-scope-title">
       <h2 id="confirm-conversation-scope-title">{{ copy.confirmScope }}</h2>
       <p class="text-muted">{{ copy.noEvidenceUntilConfirmed }}</p>
@@ -126,7 +126,7 @@
         <option [ngValue]="null">{{ copy.noJob }}</option>
         <option *ngFor="let job of jobs" [ngValue]="job.id">{{ job.title }} · {{ job.level }}</option>
       </select>
-      <button class="btn btn-primary mt-3" type="button" (click)="createConversation()"
+      <button class="btn btn-primary brand-primary mt-3" type="button" (click)="createConversation()"
               [disabled]="pageBusy">
         {{ pageBusy ? copy.confirming : copy.continue }}
       </button>
@@ -134,7 +134,7 @@
   </section>
 
   <ng-container *ngIf="conversation as active">
-    <section class="scope-panel" [attr.aria-label]="copy.active">
+    <section class="scope-panel brand-panel" [attr.aria-label]="copy.active">
       <div>
         <span class="scope-chip" *ngFor="let candidate of active.candidates">{{ candidate.name }}</span>
         <span class="job-chip" *ngIf="active.job">{{ copy.job }} {{ active.job.title }}</span>
@@ -148,7 +148,7 @@
       </div>
     </section>
 
-    <section class="scope-editor card" *ngIf="scopeEditing" aria-labelledby="edit-scope-title">
+    <section class="scope-editor card brand-panel" *ngIf="scopeEditing" aria-labelledby="edit-scope-title">
       <h2 id="edit-scope-title">{{ copy.editHeading }}</h2>
       <p class="text-muted">
         {{ copy.editWarning }}
@@ -183,7 +183,7 @@
         <option *ngFor="let job of jobs" [ngValue]="job.id">{{ job.title }} · {{ job.level }}</option>
       </select>
       <div class="scope-editor-actions">
-        <button class="btn btn-primary" type="button" (click)="saveScope()"
+        <button class="btn btn-primary brand-primary" type="button" (click)="saveScope()"
                 [disabled]="!selectedCandidates.length || !scopeHasChanges() || pageBusy">
           {{ pageBusy ? copy.saving : copy.save }}
         </button>
@@ -219,7 +219,7 @@
       <p class="thinking" *ngIf="sendBusy">{{ copy.reviewingEvidence }}</p>
     </section>
 
-    <form class="composer" (ngSubmit)="send()">
+    <form class="composer brand-panel" (ngSubmit)="send()">
       <div *ngIf="sendFeedback" role="status">
         {{ sendFeedback }}
         <button *ngIf="sendNeedsHistoryCheck" type="button" class="btn btn-outline-secondary"
@@ -235,7 +235,7 @@
                              [transcribe]="transcribeRecording" (transcript)="applyTranscript($event)" />
       <div class="composer-footer">
         <span>{{ message.length }}/2,000</span>
-        <button class="btn btn-primary" type="submit"
+        <button class="btn btn-primary brand-primary" type="submit"
                 [disabled]="!message.trim() || sendBusy || scopeEditing || pageBusy || sendNeedsHistoryCheck">{{ copy.send }}</button>
       </div>
     </form>

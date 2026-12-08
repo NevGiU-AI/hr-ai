@@ -1,5 +1,9 @@
 package com.nevgiu.hrai.config;
 
+import com.nevgiu.hrai.evaluation.CvEvaluationService;
+import com.nevgiu.hrai.evaluation.EvaluationController;
+import com.nevgiu.hrai.evaluation.EvaluationHistoryService;
+
 import com.nevgiu.hrai.candidate.CandidateController;
 import com.nevgiu.hrai.candidate.CandidateCorrectionService;
 import com.nevgiu.hrai.candidate.CandidateDetailsService;
@@ -65,7 +69,7 @@ class OpenApiConfigurationTest {
 }
 
 @WebMvcTest(controllers = {DashboardSummaryController.class, AuthController.class, PasswordManagementController.class,
-        JobController.class, CandidateController.class, CvOriginalController.class},
+        JobController.class, CandidateController.class, CvOriginalController.class, EvaluationController.class},
         properties = "APP_OPENAPI_ENABLED=true")
 @AutoConfigureMockMvc(addFilters = false)
 @ImportAutoConfiguration({SpringDocConfiguration.class, SpringDocConfigProperties.class,
@@ -92,6 +96,22 @@ class OpenApiEnabledConfigurationTest {
     @MockitoBean CvLegalHoldService legalHolds;
     @MockitoBean CvRetentionService retention;
     @MockitoBean CvDocumentReprocessingService reprocessing;
+    @MockitoBean CvEvaluationService evaluationService;
+    @MockitoBean EvaluationHistoryService evaluationHistory;
+
+    @Test
+    void describesEvaluationAndDashboardContracts() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/evaluations'].get.responses['404']").exists())
+                .andExpect(jsonPath("$.paths['/api/evaluations'].post.parameters[0].name").value("X-XSRF-TOKEN"))
+                .andExpect(jsonPath("$.paths['/api/evaluations'].post.responses['422']").exists())
+                .andExpect(jsonPath("$.paths['/api/dashboard/summary'].get.responses['200'].headers['Cache-Control']").exists())
+                .andExpect(jsonPath("$.paths['/api/dashboard/evaluations'].get.security[0].sessionCookie").exists())
+                .andExpect(jsonPath("$.paths['/api/dashboard/unevaluated-candidates'].get.responses['404']").exists())
+                .andExpect(jsonPath("$.components.schemas.DashboardSummary.properties.currentCandidateJobPairs.description").exists());
+        verifyNoInteractions(evaluationService, evaluationHistory, query);
+    }
 
     @Test
     void describesJobApprovalAndCvLifecycle() throws Exception {

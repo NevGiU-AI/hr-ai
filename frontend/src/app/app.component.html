@@ -1,9 +1,10 @@
-<header class="app-header">
+@let signedInUser = auth.user$ | async;
+<header class="app-header" [class.app-header--signed-out]="!signedInUser">
   <a class="brand" routerLink="/jobs/job-offer" aria-label="NevGiu HR AI Recruitment home" (click)="closeNavigation()">
     <img src="/nevgiu_logo.png" alt="NevGiu" />
     <span>HR AI Recruitment</span>
   </a>
-  <ng-container *ngIf="auth.user$ | async as user">
+  <ng-container *ngIf="signedInUser as user">
     <button #menuButton class="nav-toggle" type="button" aria-controls="primary-navigation"
             [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()"
             (keydown.escape)="dismissNavigation($event, menuButton, accountButton)">Menu</button>

@@ -93,6 +93,11 @@ describe('AppComponent', () => {
     const fixture = TestBed.createComponent(AppComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('nav, .nav-toggle')).toBeNull();
+    expect(fixture.nativeElement.querySelector('.app-header--signed-out')).not.toBeNull();
+
+    auth.user$.next(user);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-header--signed-out')).toBeNull();
   });
 
 });

@@ -1,6 +1,7 @@
 .app-header {
   align-items: center;
   background: var(--brand-navy);
+  background-image: linear-gradient(110deg, var(--brand-navy), var(--brand-active));
   color: #fff;
   display: flex;
   gap: 1rem;
@@ -9,6 +10,8 @@
   position: relative;
   z-index: 10;
 }
+
+.app-header--signed-out { justify-content: center; }
 
 .brand {
   align-items: center;

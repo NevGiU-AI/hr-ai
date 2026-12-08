@@ -14,3 +14,11 @@
 }
 .header h1 { width: 100%; margin: 0; }
 .header p { flex: 1 1 20rem; margin: 0; }
+.approved-link {
+  --bs-btn-color: var(--brand-green);
+  --bs-btn-border-color: var(--brand-green);
+  --bs-btn-hover-bg: var(--brand-green);
+  --bs-btn-hover-border-color: var(--brand-green);
+  --bs-btn-active-bg: var(--brand-green-hover);
+  --bs-btn-active-border-color: var(--brand-green-hover);
+}

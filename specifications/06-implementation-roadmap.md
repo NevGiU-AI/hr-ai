@@ -900,6 +900,19 @@ even before authentication is evaluated, or insufficient permissions on a protec
 lookup may intentionally return 404 for a resource that exists outside the caller's scope. A proxy-generated 404
 may have no JSON body; clients should not assume every error has the same schema.
 
+### 6C — Jobs and CV lifecycle
+
+The Jobs, Candidates and CV import, and CV documents groups describe tenant-scoped reads, the roles required for
+writes, and the session cookie and CSRF header. Generation returns a draft; approval persists the reviewed offer.
+Upload a PDF or ZIP in the multipart `file` part. Defaults are 20 MiB per multipart part and 100 MiB per request.
+Archive processing also bounds archive size, expanded size (100 MiB each), and entry count (100). The lower
+multipart part limit still applies to an uploaded ZIP. Check the single-import status or ZIP entry results,
+not just the HTTP status, to distinguish imports, duplicates, and entries needing review.
+
+Original download is a non-cacheable PDF attachment. Original deletion preserves extracted text and evaluations;
+candidate erasure is a separate, confirmed operation. Legal hold blocks deletion. Reprocessing uses the stored
+PDF and invalidates current evaluations on success without deleting their history.
+
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.

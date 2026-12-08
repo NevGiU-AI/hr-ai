@@ -12,6 +12,16 @@
   --brand-panel-border: #dbe2ee;
 }
 
+// Shared accent for signed-in page titles, separate from the navigation header.
+.brand-page-hero {
+  background: linear-gradient(120deg, #e8eef9, #edf9f0);
+  border-radius: 1rem;
+  color: var(--brand-navy);
+  margin-bottom: 1.25rem;
+  padding: clamp(1rem, 3vw, 2rem);
+}
+.brand-page-hero > p:last-child { margin-bottom: 0; }
+
 // Opt-in panel primitive for the page refreshes. Do not recolor unrelated Bootstrap cards.
 .brand-panel {
   background: #fff;

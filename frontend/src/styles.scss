@@ -7,4 +7,15 @@
   --brand-focus-dark: #c3df84;
   --brand-focus-light: #69469a;
   --brand-active: #2c405b;
+  --brand-logo-blue: #8ba5d9;
+  --brand-logo-mint: #94f2ab;
+  --brand-panel-border: #dbe2ee;
+}
+
+// Opt-in panel primitive for the page refreshes. Do not recolor unrelated Bootstrap cards.
+.brand-panel {
+  background: #fff;
+  border: 1px solid var(--brand-panel-border);
+  border-radius: 0.8rem;
+  box-shadow: 0 0.25rem 0.75rem #1722380d;
 }

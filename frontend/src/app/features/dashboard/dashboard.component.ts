@@ -45,6 +45,7 @@ interface CoveragePage {
   standalone: true,
   imports: [AsyncPipe, DatePipe, DecimalPipe, RouterLink],
   templateUrl: './dashboard.component.html',
+  styleUrl: './dashboard.component.scss',
 })
 export class DashboardComponent {
   private readonly http = inject(HttpClient);

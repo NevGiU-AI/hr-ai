@@ -223,3 +223,28 @@ Keep the positive control (recruiter must get HTTP 200 on the same conversation)
 control (administrator must get the backend's JSON 404 with no conversation metadata). An empty
 proxy 404 alone must not count as an ownership denial.
 
+## BUG-004 — Staging image pull failed because the VPS disk was full
+
+The [staging deployment job](https://github.com/NevGiU-AI/hr-ai/actions/runs/48089439897/job/147559418854)
+for revision `5860db20de61a238f7cc7bd894a7fba5aeee39e9` failed while Docker wrote an image layer to
+containerd: `no space left on device`. The pull happens before the deploy script switches the active image
+manifest. Backend and frontend revision `2542d14` remained healthy; the saved rollback was `5427278`.
+The failure did not reach application startup and was not an OpenAPI failure.
+
+### Diagnosis and mitigation
+
+- `df -h /var/lib/containerd` showed 153 MB free on the 72 GB root filesystem; `df -i` showed only
+  5% inode use. Disk blocks, not inodes, were exhausted.
+- `docker system df` reported 701 images. The deploy account lacked sudo access for directory-level
+  inspection. `docker system df -v` supplied image references, container counts, and reported unique sizes.
+- Removing the oldest unused tags increased free space only to 294 MB. Reported image sizes include
+  shared layers and do not predict how much space removal will free. Targeted batches of unused backend
+  images then raised available space to 2.3 GB, 3.3 GB, and finally 4.3 GB.
+- Before removing local tags, check all containers and both `.images.env` and `.images.env.previous`.
+  Preserve their images and all volumes. Do not force removal or delete files inside containerd directly.
+
+After cleanup brought free space to 4.3 GB, the staging deployment retry was reported successful.
+The host was still 95% full immediately before the retry. The
+[staging retention policy](06-implementation-roadmap.md#post-refresh-staging-image-retention) and
+pre-pull disk-space check are deferred until after the frontend design refresh.
+

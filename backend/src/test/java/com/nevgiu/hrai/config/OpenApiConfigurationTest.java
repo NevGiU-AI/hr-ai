@@ -1,5 +1,9 @@
 package com.nevgiu.hrai.config;
 
+import com.nevgiu.hrai.security.AccountAdministrationController;
+import com.nevgiu.hrai.security.AccountAdministrationService;
+import com.nevgiu.hrai.security.audit.SecurityAuditController;
+
 import com.nevgiu.hrai.evaluation.CvEvaluationService;
 import com.nevgiu.hrai.evaluation.EvaluationController;
 import com.nevgiu.hrai.evaluation.EvaluationHistoryService;
@@ -69,7 +73,8 @@ class OpenApiConfigurationTest {
 }
 
 @WebMvcTest(controllers = {DashboardSummaryController.class, AuthController.class, PasswordManagementController.class,
-        JobController.class, CandidateController.class, CvOriginalController.class, EvaluationController.class},
+        JobController.class, CandidateController.class, CvOriginalController.class, EvaluationController.class,
+        AccountAdministrationController.class, SecurityAuditController.class},
         properties = "APP_OPENAPI_ENABLED=true")
 @AutoConfigureMockMvc(addFilters = false)
 @ImportAutoConfiguration({SpringDocConfiguration.class, SpringDocConfigProperties.class,
@@ -98,6 +103,31 @@ class OpenApiEnabledConfigurationTest {
     @MockitoBean CvDocumentReprocessingService reprocessing;
     @MockitoBean CvEvaluationService evaluationService;
     @MockitoBean EvaluationHistoryService evaluationHistory;
+    @MockitoBean AccountAdministrationService accounts;
+
+    @Test
+    void documentsAdminOnlyAccountActionsAndAuditPagination() throws Exception {
+        String paths = "$.paths";
+        String reset = paths + "['/api/admin/users/{accountId}/password'].put";
+        String auditEvents = paths + "['/api/admin/security-events'].get";
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath(paths + "['/api/admin/users'].post.responses['201']").exists())
+                .andExpect(jsonPath(paths + "['/api/admin/users/{accountId}/roles'].put.responses['409']").exists())
+                .andExpect(jsonPath(paths + "['/api/admin/users/{accountId}/status'].put.responses['403']").exists())
+                .andExpect(jsonPath(paths + "['/api/admin/users/{accountId}/sessions/revoke'].post").exists())
+                .andExpect(jsonPath(paths + "['/api/admin/users/{accountId}/lockout/unlock'].post").exists())
+                .andExpect(jsonPath(reset + ".security[0].sessionCookie").exists())
+                .andExpect(jsonPath(reset + ".parameters[?(@.name == 'X-XSRF-TOKEN')].in").value(
+                        org.hamcrest.Matchers.contains("header")))
+                .andExpect(jsonPath(reset + ".responses['204'].content").doesNotExist())
+                .andExpect(jsonPath(auditEvents + ".parameters[?(@.name == 'size')].schema.default").value(
+                        org.hamcrest.Matchers.contains(50)))
+                .andExpect(jsonPath(auditEvents + ".responses['403']").exists())
+                .andExpect(jsonPath("$.components.schemas.CreateAccountRequest.properties.password.writeOnly").value(true))
+                .andExpect(jsonPath("$.components.schemas.ResetPasswordRequest.properties.newPassword.writeOnly").value(true));
+        verifyNoInteractions(accounts, audit);
+    }
 
     @Test
     void describesEvaluationAndDashboardContracts() throws Exception {

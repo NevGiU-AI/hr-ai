@@ -943,6 +943,19 @@ Transcription is documented when its endpoint is enabled. It accepts raw WebM up
 seconds, sends decoded audio to OpenAI, and returns a non-cacheable editable draft without submitting a
 chat message. Optional playback uses browser-reported local voices and has no backend API route.
 
+### 6F — Administration and security audit
+
+The Administration and Security audit groups require an administrator session in the signed-in organization.
+Writes also require the CSRF token. Creating an account returns 201; a password reset returns 204 with no body.
+Account passwords are write-only. Role replacement and password resets revoke existing sessions; disabling
+an account also revokes sessions. Explicit revocation returns a count. Clearing login lockout does not enable
+a disabled account. Missing or foreign account IDs return 404 from tenant-scoped lookups; conflicting changes
+such as disabling the last enabled administrator return 409.
+
+The audit endpoint lists organization events newest first. It accepts only `page` and `size`, defaulting
+to 0 and 50; negative pages clamp to 0 and numeric sizes clamp to 1–100. The response includes the effective
+page and size and the total item and page counts. The contract uses no real credential or security-event examples.
+
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.
@@ -967,6 +980,18 @@ existing branding and two-row navigation issue; they are not redesign mockups.
   controls on a second row. When space is tight, collapse navigation instead of letting it wrap or overflow.
   Preserve active-page indicators, role-based visibility, and existing routes. Verify keyboard navigation.
 - [ ] Review the proposed palette and menu against the reference screenshots before implementation.
+
+### Post-refresh staging image retention
+
+Defer the retention policy until after the frontend design refresh. A staging image pull failed while writing to
+containerd with 153 MB free on the root filesystem; targeted local image cleanup brought free space to 4.3 GB.
+See [BUG-004](27-bug-resolution-log.md#bug-004--staging-image-pull-failed-because-the-vps-disk-was-full) for
+the diagnosis and recovery evidence.
+
+- [ ] Define a staging-only retention policy that preserves every image referenced by a container and both the
+  active and previous deployment manifests. Keep volumes and registry images out of scope.
+- [ ] Preview candidates before deletion, avoid cleanup during deployment, and verify actual free space afterward.
+  Add a disk-space check before image pulls so low headroom is reported before a deployment fails.
 
 ### Post-refresh speech evaluation and BDD (deferred Step 12, before Phase 7)
 

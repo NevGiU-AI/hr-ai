@@ -7,7 +7,11 @@ import com.nevgiu.hrai.security.AppUserPrincipal;
 import com.nevgiu.hrai.security.audit.SecurityAuditService;
 import com.nevgiu.hrai.web.ApiExceptionHandler;
 import org.junit.jupiter.api.Test;
+import org.springdoc.core.configuration.SpringDocConfiguration;
+import org.springdoc.core.properties.SpringDocConfigProperties;
+import org.springdoc.webmvc.core.configuration.SpringDocWebMvcConfiguration;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.autoconfigure.ImportAutoConfiguration;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.boot.webmvc.test.autoconfigure.WebMvcTest;
 import org.springframework.http.HttpStatus;
@@ -27,14 +31,27 @@ import static org.springframework.test.web.servlet.request.MockMvcRequestBuilder
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
 
-@WebMvcTest(CvChatConversationController.class)
+@WebMvcTest(controllers = CvChatConversationController.class, properties = "APP_OPENAPI_ENABLED=true")
 @AutoConfigureMockMvc(addFilters = false)
 @ContextConfiguration(classes = {CvChatConversationController.class, ApiExceptionHandler.class})
+@ImportAutoConfiguration({SpringDocConfiguration.class, SpringDocConfigProperties.class, SpringDocWebMvcConfiguration.class})
 class CvChatConversationControllerTest {
     @Autowired MockMvc mvc;
     @MockitoBean CvChatConversationService service;
     @MockitoBean CvChatConversationTurnService turns;
     @MockitoBean SecurityAuditService securityAuditService;
+
+    @Test
+    void documentsConversationScopeAndLifecycle() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/chat/conversations'].post.responses['201']").exists())
+                .andExpect(jsonPath("$.paths['/api/chat/conversations/{id}/scope'].put.responses['409']").exists())
+                .andExpect(jsonPath("$.paths['/api/chat/conversations/{id}'].delete.responses['204'].content").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/chat/conversations/{id}/messages'].post.requestBody.content['application/json']").exists())
+                .andExpect(jsonPath("$.components.schemas.CvChatConversationTurnResponse.properties.kind").exists())
+                .andExpect(jsonPath("$.components.schemas.FollowUp.properties.candidateIds").doesNotExist());
+    }
 
     @Test
     void createsConversationFromValidatedIdsWithoutAcceptingTenantOrOwnerFields() throws Exception {

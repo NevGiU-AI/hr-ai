@@ -943,6 +943,19 @@ Transcription is documented when its endpoint is enabled. It accepts raw WebM up
 seconds, sends decoded audio to OpenAI, and returns a non-cacheable editable draft without submitting a
 chat message. Optional playback uses browser-reported local voices and has no backend API route.
 
+### 6F — Administration and security audit
+
+The Administration and Security audit groups require an administrator session in the signed-in organization.
+Writes also require the CSRF token. Creating an account returns 201; a password reset returns 204 with no body.
+Account passwords are write-only. Role replacement and password resets revoke existing sessions; disabling
+an account also revokes sessions. Explicit revocation returns a count. Clearing login lockout does not enable
+a disabled account. Missing or foreign account IDs return 404 from tenant-scoped lookups; conflicting changes
+such as disabling the last enabled administrator return 409.
+
+The audit endpoint lists organization events newest first. It accepts only `page` and `size`, defaulting
+to 0 and 50; negative pages clamp to 0 and numeric sizes clamp to 1–100. The response includes the effective
+page and size and the total item and page counts. The contract uses no real credential or security-event examples.
+
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.

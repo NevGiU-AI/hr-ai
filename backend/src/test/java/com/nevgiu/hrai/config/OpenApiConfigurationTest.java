@@ -1,5 +1,20 @@
 package com.nevgiu.hrai.config;
 
+import com.nevgiu.hrai.candidate.CandidateController;
+import com.nevgiu.hrai.candidate.CandidateCorrectionService;
+import com.nevgiu.hrai.candidate.CandidateDetailsService;
+import com.nevgiu.hrai.candidate.CandidateErasureService;
+import com.nevgiu.hrai.candidate.CandidateRepository;
+import com.nevgiu.hrai.candidate.CvDocumentReprocessingService;
+import com.nevgiu.hrai.candidate.CvLegalHoldService;
+import com.nevgiu.hrai.candidate.CvOriginalController;
+import com.nevgiu.hrai.candidate.CvOriginalService;
+import com.nevgiu.hrai.candidate.CvRetentionService;
+import com.nevgiu.hrai.candidate.ingestion.CvIngestionService;
+import com.nevgiu.hrai.job.JobController;
+import com.nevgiu.hrai.job.JobGenerationService;
+import com.nevgiu.hrai.job.JobRepository;
+
 import com.nevgiu.hrai.dashboard.DashboardSummaryController;
 import com.nevgiu.hrai.dashboard.DashboardSummaryQuery;
 import com.nevgiu.hrai.security.AccountSessionService;
@@ -49,7 +64,8 @@ class OpenApiConfigurationTest {
     }
 }
 
-@WebMvcTest(controllers = {DashboardSummaryController.class, AuthController.class, PasswordManagementController.class},
+@WebMvcTest(controllers = {DashboardSummaryController.class, AuthController.class, PasswordManagementController.class,
+        JobController.class, CandidateController.class, CvOriginalController.class},
         properties = "APP_OPENAPI_ENABLED=true")
 @AutoConfigureMockMvc(addFilters = false)
 @ImportAutoConfiguration({SpringDocConfiguration.class, SpringDocConfigProperties.class,
@@ -65,6 +81,32 @@ class OpenApiEnabledConfigurationTest {
     @MockitoBean AccountSessionService sessions;
     @MockitoBean SessionPolicyProperties sessionPolicy;
     @MockitoBean PasswordManagementService passwords;
+    @MockitoBean JobGenerationService jobGeneration;
+    @MockitoBean JobRepository jobs;
+    @MockitoBean CandidateRepository candidates;
+    @MockitoBean CvIngestionService ingestion;
+    @MockitoBean CandidateErasureService erasure;
+    @MockitoBean CandidateDetailsService details;
+    @MockitoBean CandidateCorrectionService corrections;
+    @MockitoBean CvOriginalService originals;
+    @MockitoBean CvLegalHoldService legalHolds;
+    @MockitoBean CvRetentionService retention;
+    @MockitoBean CvDocumentReprocessingService reprocessing;
+
+    @Test
+    void describesJobApprovalAndCvLifecycle() throws Exception {
+        mvc.perform(get("/v3/api-docs"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.paths['/api/jobs/generate'].post").exists())
+                .andExpect(jsonPath("$.paths['/api/jobs/approve'].post.security[0].sessionCookie").exists())
+                .andExpect(jsonPath("$.paths['/api/candidates/import'].post.requestBody.content['multipart/form-data']").exists())
+                .andExpect(jsonPath("$.paths['/api/candidates/import'].post.responses['201'].content").exists())
+                .andExpect(jsonPath("$.paths['/api/candidates/import/archive'].post.responses['413']").exists())
+                .andExpect(jsonPath("$.paths['/api/cv-documents/{documentId}/original'].get.responses['200'].content['application/pdf'].schema.format").value("binary"))
+                .andExpect(jsonPath("$.paths['/api/cv-documents/{documentId}/original'].delete.responses['409']").exists())
+                .andExpect(jsonPath("$.paths['/api/cv-documents/{documentId}/reprocess'].post.responses['204'].content").doesNotExist())
+                .andExpect(jsonPath("$.paths['/api/candidates/{candidateId}'].delete.requestBody").exists());
+    }
 
     @Test
     void describesAuthOperationsAndDistinguishesErrorShapes() throws Exception {

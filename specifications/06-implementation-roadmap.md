@@ -913,6 +913,20 @@ Original download is a non-cacheable PDF attachment. Original deletion preserves
 candidate erasure is a separate, confirmed operation. Legal hold blocks deletion. Reprocessing uses the stored
 PDF and invalidates current evaluations on success without deleting their history.
 
+### 6D — Evaluations and dashboard
+
+Evaluation requests identify the candidate and approved job in the signed-in organization. Omit weights to
+use server defaults; custom weights must be finite, nonnegative, and total 1. Skills, keyword density, confidence,
+and overall fit are scored from 0 to 100. Experience, education, achievements, employment gaps, and readability
+are scored from 0 to 10. The backend normalizes component scores before weighting them. History includes
+invalidated results; a successful rerun appends a result and does not invalidate previous rows.
+
+Dashboard responses are tenant-scoped and use `Cache-Control: no-store`. Current means not invalidated,
+not necessarily latest. Summary counts distinguish candidates from candidate–job pairs; a job filter does
+not change the organization-wide job and candidate totals. The drill-down shows the latest current row
+per group. The coverage list is not an applicant list. Both lists use zero-based pages and a default size
+of 25 (allowed range: 1–100).
+
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.

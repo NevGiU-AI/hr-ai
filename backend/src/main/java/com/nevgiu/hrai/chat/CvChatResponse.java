@@ -1,5 +1,7 @@
 package com.nevgiu.hrai.chat;
 
+import io.swagger.v3.oas.annotations.media.Schema;
+
 import java.util.List;
 
 /**
@@ -20,6 +22,7 @@ public record CvChatResponse(CvChatAnswerKind kind, String answer, List<Citation
             String reference,
             Long candidateId,
             Long documentId,
+            @Schema(description = "PDF page for page-level evidence; null for document-level evidence.")
             Integer pageNumber,
             String excerpt
     ) { }

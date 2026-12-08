@@ -927,6 +927,22 @@ not change the organization-wide job and candidate totals. The drill-down shows 
 per group. The coverage list is not an applicant list. Both lists use zero-based pages and a default size
 of 25 (allowed range: 1–100).
 
+### 6E — CV chat and speech
+
+Discovery proposes tenant-scoped choices; it does not confirm the selection. Create a conversation with one
+to five distinct confirmed candidates and optionally one approved job. Follow-up requests send text only;
+the server reauthorizes the saved scope. Scope replacement uses the current version and can return 409.
+Conversation reads are owner-scoped; missing, expired, or inaccessible conversations return 404. History
+returns the visible timeline, not internal model memory.
+
+For successful turns, use the answer kind rather than interpreting the display text or counting citations.
+Structured citations identify the supplied CV evidence, with a page number when applicable. Operational
+replies, refusals, and insufficient-evidence outcomes can have no CV cites.
+
+Transcription is documented when its endpoint is enabled. It accepts raw WebM up to 512 KiB and 30 decoded
+seconds, sends decoded audio to OpenAI, and returns a non-cacheable editable draft without submitting a
+chat message. Optional playback uses browser-reported local voices and has no backend API route.
+
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.

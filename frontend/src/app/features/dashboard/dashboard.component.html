@@ -1,48 +1,52 @@
-<section class="container py-4" aria-labelledby="dashboard-title">
+<section class="container py-4 dashboard" aria-labelledby="dashboard-title">
   <h1 id="dashboard-title">Recruitment dashboard</h1>
   <p>Organization totals and current evaluations. A job filter applies only to evaluation counts.</p>
 
-  <label for="dashboard-job" class="form-label">Approved job</label>
-  <select id="dashboard-job" class="form-select mb-3" #job (change)="setJob(job.value)">
-    <option value="">All approved jobs</option>
-    @for (option of jobs$ | async; track option.id) {
-      <option [value]="option.id">{{ option.title }}</option>
-    }
-  </select>
+  <div class="brand-panel dashboard-filter">
+    <label for="dashboard-job" class="form-label">Approved job</label>
+    <select id="dashboard-job" class="form-select" #job (change)="setJob(job.value)">
+      <option value="">All approved jobs</option>
+      @for (option of jobs$ | async; track option.id) {
+        <option [value]="option.id">{{ option.title }}</option>
+      }
+    </select>
+  </div>
 
   @if (summary$ | async; as summary) {
-    <button class="btn btn-outline-secondary mb-2" type="button" (click)="refresh()">
-      {{ summary.failed ? 'Retry counts' : 'Refresh counts' }}
-    </button>
-    @if (summary.updatedAt !== null) {
-      <p>Last updated: {{ summary.updatedAt | date:'medium' }}</p>
-    }
-    @if (summary.stale) {
-      <p role="status">Dashboard counts are stale.</p>
-    }
-    @if (summary.failed) {
-      <p role="alert">{{ summary.data ? 'Refresh failed. Showing the last successful counts.' : 'Dashboard counts could not be loaded.' }}</p>
-    }
+    <div class="dashboard-refresh">
+      <button class="btn btn-outline-secondary" type="button" (click)="refresh()">
+        {{ summary.failed ? 'Retry counts' : 'Refresh counts' }}
+      </button>
+      @if (summary.updatedAt !== null) {
+        <p class="dashboard-timestamp">Last updated: {{ summary.updatedAt | date:'medium' }}</p>
+      }
+      @if (summary.stale) {
+        <p class="dashboard-notice" role="status">Dashboard counts are stale.</p>
+      }
+      @if (summary.failed) {
+        <p class="dashboard-notice dashboard-error" role="alert">{{ summary.data ? 'Refresh failed. Showing the last successful counts.' : 'Dashboard counts could not be loaded.' }}</p>
+      }
+    </div>
     @if (summary.data; as counts) {
       <div class="row row-cols-1 row-cols-sm-2 row-cols-xl-4 g-3">
-        <div class="col"><article class="card h-100 card-body">
+        <div class="col"><article class="card h-100 card-body brand-panel dashboard-metric">
           <h2 class="h5">Approved jobs</h2>
           <p class="fs-2">{{ counts.approvedJobs | number }}</p>
           <a routerLink="/jobs/job-listing">View approved jobs</a>
         </article></div>
-        <div class="col"><article class="card h-100 card-body">
+        <div class="col"><article class="card h-100 card-body brand-panel dashboard-metric">
           <h2 class="h5">Candidate records</h2>
           <p class="fs-2">{{ counts.candidateRecords | number }}</p>
           <a routerLink="/candidates/import">View candidate records</a>
         </article></div>
-        <div class="col"><article class="card h-100 card-body">
+        <div class="col"><article class="card h-100 card-body brand-panel dashboard-metric dashboard-metric--mint">
           <h2 class="h5">Candidates with a current evaluation</h2>
           <p class="fs-2">{{ counts.candidatesWithCurrentEvaluation | number }}</p>
           <button type="button" class="btn btn-outline-primary" (click)="openEvaluations('CANDIDATE')">
             View evaluated candidates
           </button>
         </article></div>
-        <div class="col"><article class="card h-100 card-body">
+        <div class="col"><article class="card h-100 card-body brand-panel dashboard-metric dashboard-metric--mint">
           <h2 class="h5">Current candidate–job pairs</h2>
           <p class="fs-2">{{ counts.currentCandidateJobPairs | number }}</p>
           <button type="button" class="btn btn-outline-primary" (click)="openEvaluations('PAIR')">
@@ -51,7 +55,7 @@
         </article></div>
       </div>
       @if (job.value) {
-        <section class="card card-body mt-3" aria-labelledby="dashboard-insight">
+        <section class="card card-body brand-panel dashboard-coverage mt-3" aria-labelledby="dashboard-insight">
           <h2 id="dashboard-insight" class="h5">Evaluation coverage</h2>
           <p>Organization candidate records without a current evaluation for this job:
             <strong>{{ counts.candidateRecords - counts.candidatesWithCurrentEvaluation | number }}</strong>.
@@ -66,7 +70,7 @@
   }
 
   @if (coverage$ | async; as coverage) {
-    <section class="mt-4" aria-labelledby="dashboard-coverage-title">
+    <section class="brand-panel dashboard-results mt-4" aria-labelledby="dashboard-coverage-title">
       <h2 id="dashboard-coverage-title" class="h4">Candidate records without a current evaluation</h2>
       <button type="button" class="btn btn-outline-secondary mb-2" (click)="closeCoverage()">Close coverage results</button>
       @if (coverage.failed) {
@@ -93,7 +97,7 @@
   }
 
   @if (evaluations$ | async; as selection) {
-    <section class="mt-4" aria-labelledby="dashboard-evaluation-title">
+    <section class="brand-panel dashboard-results mt-4" aria-labelledby="dashboard-evaluation-title">
       <h2 id="dashboard-evaluation-title" class="h4">
         {{ selection.group === 'PAIR' ? 'Current candidate–job pairs' : 'Candidates with a current evaluation' }}
       </h2>

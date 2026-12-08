@@ -1,11 +1,31 @@
-.login-shell { background: var(--brand-surface); color: var(--brand-navy); display: grid; min-height: calc(100vh - 5.05rem); place-items: center; padding: 2rem 1rem; }
+.login-shell {
+  background: var(--brand-surface);
+  color: var(--brand-navy);
+  display: grid;
+  isolation: isolate;
+  min-height: calc(100vh - 5.05rem);
+  overflow: clip;
+  padding: 2rem 1rem;
+  place-items: center;
+  position: relative;
+}
+.login-watermark {
+  position: absolute;
+  inset: 50% auto auto 50%;
+  transform: translate(-50%, -50%);
+  width: min(85%, 70rem);
+  height: auto;
+  opacity: 0.18;
+  pointer-events: none;
+  z-index: -1;
+}
 .login-card .btn { --bs-btn-bg: var(--brand-green); --bs-btn-border-color: var(--brand-green); --bs-btn-hover-bg: var(--brand-green-hover); --bs-btn-hover-border-color: var(--brand-green-hover); --bs-btn-active-bg: var(--brand-green-hover); --bs-btn-active-border-color: var(--brand-green-hover); --bs-btn-disabled-bg: var(--brand-green); --bs-btn-disabled-border-color: var(--brand-green); }
 .login-card :is(input, button):focus-visible { outline: 2px solid var(--brand-focus-light); outline-offset: 2px; }
-.login-card { background: #fff; border: 1px solid #dbe2ee; border-radius: 0.8rem; box-shadow: 0 1rem 2.5rem rgba(23, 35, 60, 0.12); display: grid; gap: 1rem; max-width: 28rem; padding: 2rem; width: 100%; }
+.login-card { background: rgb(255 255 255 / 45%); backdrop-filter: blur(7px); border: 1px solid #dbe2ee; border-radius: 0.8rem; box-shadow: 0 1rem 2.5rem rgba(23, 35, 60, 0.12); display: grid; gap: 1rem; max-width: 28rem; padding: clamp(1.25rem, 5vw, 2rem); width: 100%; }
 .login-card h1, .login-card p { margin: 0; }
 .eyebrow { color: #52698f; font-size: 0.8rem; font-weight: 700; letter-spacing: 0.08em; text-transform: uppercase; }
 label { display: grid; font-weight: 600; gap: 0.35rem; }
-input { border: 1px solid #aab7ca; border-radius: 0.4rem; font: inherit; padding: 0.7rem; }
+input { background: #fff; border: 1px solid #aab7ca; border-radius: 0.4rem; font: inherit; min-width: 0; padding: 0.7rem; }
 input:focus { border-color: var(--brand-focus-light); }
 .password-field { display: grid; position: relative; }
 .password-field input { padding-right: 3rem; width: 100%; }
@@ -14,3 +34,6 @@ input:focus { border-color: var(--brand-focus-light); }
 .password-toggle:focus-visible { border-radius: 0.35rem; }
 .password-toggle svg { fill: none; height: 1.25rem; stroke: currentColor; stroke-linecap: round; stroke-linejoin: round; stroke-width: 1.8; width: 1.25rem; }
 small { color: #b42318; font-weight: 400; }
+@media (max-width: 40rem) {
+  .login-watermark { width: 115%; opacity: 0.12; }
+}

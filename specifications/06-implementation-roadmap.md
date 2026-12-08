@@ -872,7 +872,18 @@ provider review remains deferred until after Swagger/OpenAPI. Next: Phase 6.
 This phase starts after the dashboard and source-documentation review are complete so the documented API includes the
 stable job-offer, CV, evaluation, chat, and dashboard contracts rather than an incomplete surface.
 
-- [ ] Add and configure Springdoc OpenAPI for the Spring Boot backend.
+### 6A — OpenAPI foundation
+
+Springdoc generates an initial contract from Spring MVC routes under `/api/**`. This is a starting point for
+review, not a published contract. The JSON/YAML endpoints and Swagger UI are disabled by default.
+For local inspection, set `APP_OPENAPI_ENABLED=true` in the backend process environment before startup. Use a
+loopback-bound backend and open `/swagger-ui.html` or `/v3/api-docs` on its port. Swagger UI does not offer
+interactive API submissions in this slice; normal session and CSRF requirements are unchanged.
+
+Staging can opt in using the [private staging OpenAPI runbook](20-private-staging-openapi.md). Keep the
+docs routes outside the Caddy public API allowlist and leave the feature off in production.
+
+- [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.
 - [ ] Describe authentication and authorization requirements after the production security model is finalized.

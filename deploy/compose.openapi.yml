@@ -1,0 +1,8 @@
+# Optional private staging access only. Do not load this overlay in production.
+services:
+  backend:
+    environment:
+      APP_OPENAPI_ENABLED: ${APP_OPENAPI_ENABLED:-false}
+    ports:
+      # Reach this port through authenticated SSH, not Caddy.
+      - "127.0.0.1:18080:8080"

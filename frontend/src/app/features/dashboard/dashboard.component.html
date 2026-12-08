@@ -84,62 +84,46 @@
     }
   }
 
-  <section class="brand-panel dashboard-results mt-4" aria-labelledby="job-activity-title">
-    <h2 id="job-activity-title" class="h4">Evaluation activity across jobs</h2>
-    <p>Up to 10 approved jobs, ranked by distinct candidates with a current evaluation. This counts evaluations by candidate, not applicants.</p>
-    <button type="button" class="btn btn-outline-secondary" aria-controls="job-activity-results"
-            [attr.aria-expanded]="showJobActivity" (click)="showJobActivity = !showJobActivity">
-      {{ showJobActivity ? 'Hide job activity' : 'Show job activity' }}
-    </button>
-    <div id="job-activity-results" [hidden]="!showJobActivity">
-      @if (showJobActivity) {
-        @if (jobActivity$ | async; as activity) {
-          @if (activity.failed) {
-            <p class="mt-3" role="alert">Job activity could not be loaded. Hide and show it to retry.</p>
-          } @else if (activity.items.length) {
-            <ol class="job-activity-list list-unstyled mt-3 mb-0">
-              @for (item of activity.items; track item.jobId) {
-                <li>
-                  <div class="job-activity-label">
-                    <span>{{ item.jobTitle?.trim() || 'Job ' + item.jobId }}</span>
-                    <strong>{{ item.evaluatedCandidates | number }}</strong>
-                  </div>
-                  <div class="job-activity-track" aria-hidden="true">
-                    <span [style.width.%]="item.evaluatedCandidates / activity.max * 100"></span>
-                  </div>
-                </li>
-              }
-            </ol>
-          } @else {
-            <p class="mt-3" role="status">No approved jobs to compare.</p>
-          }
-        } @else {
-          <p class="mt-3" role="status">Loading job activity…</p>
-        }
-      }
-    </div>
-  </section>
-
   @if (coverage$ | async; as coverage) {
     <section class="brand-panel dashboard-results mt-4" aria-labelledby="dashboard-coverage-title">
-      <h2 id="dashboard-coverage-title" class="h4">Candidate records without a current evaluation</h2>
-      <button type="button" class="btn btn-outline-secondary mb-2" (click)="closeCoverage()">Close coverage results</button>
+      <div class="coverage-results-heading">
+        <h2 id="dashboard-coverage-title" class="h4">Candidate records without a current evaluation</h2>
+        <button type="button" class="btn btn-outline-secondary" (click)="closeCoverage()">Close coverage results</button>
+      </div>
       @if (coverage.failed) {
         <p role="alert">Coverage records could not be loaded.</p>
       } @else {
         @if (coverage.data; as result) {
-          <p role="status">{{ result.total | number }} matching records</p>
-          <ul>
-            @for (item of result.items; track item.candidateId) {
-              <li><a routerLink="/candidates/import" [queryParams]="{ candidateId: item.candidateId }">
-                {{ item.candidateName?.trim() || 'Candidate ' + item.candidateId }}
-              </a></li>
+          <p class="coverage-results-count" role="status">
+            @if (result.items.length) {
+              Showing {{ result.page * result.size + 1 | number }}–{{ result.page * result.size + result.items.length | number }}
+              of {{ result.total | number }} matching records
+            } @else if (result.total) {
+              No records on this page. {{ result.total | number }} matching records.
+            } @else {
+              No candidate records without a current evaluation for this job.
             }
-          </ul>
-          <button type="button" class="btn btn-outline-secondary me-2" [disabled]="result.page === 0"
-                  (click)="openCoverage(result.page - 1)">Previous page</button>
-          <button type="button" class="btn btn-outline-secondary" [disabled]="(result.page + 1) * result.size >= result.total"
-                  (click)="openCoverage(result.page + 1)">Next page</button>
+          </p>
+          @if (result.items.length) {
+            <ul class="coverage-candidates list-unstyled" role="list">
+              @for (item of result.items; track item.candidateId) {
+                <li>
+                  <a routerLink="/candidates/import" [queryParams]="{ candidateId: item.candidateId }">
+                    <span>{{ item.candidateName?.trim() || 'Candidate ' + item.candidateId }}</span>
+                    <span class="coverage-candidate-arrow" aria-hidden="true">→</span>
+                  </a>
+                </li>
+              }
+            </ul>
+          }
+          @if (result.page > 0 || result.total > result.size) {
+            <nav class="coverage-pagination" aria-label="Coverage result pages">
+              <button type="button" class="btn btn-outline-secondary" [disabled]="result.page === 0"
+                      (click)="openCoverage(result.page - 1)">Previous page</button>
+              <button type="button" class="btn btn-outline-secondary" [disabled]="(result.page + 1) * result.size >= result.total"
+                      (click)="openCoverage(result.page + 1)">Next page</button>
+            </nav>
+          }
         } @else {
           <p role="status">Loading coverage records…</p>
         }
@@ -189,4 +173,40 @@
       }
     </section>
   }
+
+  <section class="brand-panel dashboard-results mt-4" aria-labelledby="job-activity-title">
+    <h2 id="job-activity-title" class="h4">Evaluation activity across jobs</h2>
+    <p>Up to 10 approved jobs, ranked by distinct candidates with a current evaluation. This counts evaluations by candidate, not applicants.</p>
+    <button type="button" class="btn btn-outline-secondary" aria-controls="job-activity-results"
+            [attr.aria-expanded]="showJobActivity" (click)="showJobActivity = !showJobActivity">
+      {{ showJobActivity ? 'Hide job activity' : 'Show job activity' }}
+    </button>
+    <div id="job-activity-results" [hidden]="!showJobActivity">
+      @if (showJobActivity) {
+        @if (jobActivity$ | async; as activity) {
+          @if (activity.failed) {
+            <p class="mt-3" role="alert">Job activity could not be loaded. Hide and show it to retry.</p>
+          } @else if (activity.items.length) {
+            <ol class="job-activity-list list-unstyled mt-3 mb-0">
+              @for (item of activity.items; track item.jobId) {
+                <li>
+                  <div class="job-activity-label">
+                    <span>{{ item.jobTitle?.trim() || 'Job ' + item.jobId }}</span>
+                    <strong>{{ item.evaluatedCandidates | number }}</strong>
+                  </div>
+                  <div class="job-activity-track" aria-hidden="true">
+                    <span [style.width.%]="item.evaluatedCandidates / activity.max * 100"></span>
+                  </div>
+                </li>
+              }
+            </ol>
+          } @else {
+            <p class="mt-3" role="status">No approved jobs to compare.</p>
+          }
+        } @else {
+          <p class="mt-3" role="status">Loading job activity…</p>
+        }
+      }
+    </div>
+  </section>
 </section>

@@ -71,6 +71,21 @@ public class DashboardSummaryQuery {
             order by p.created_at desc nulls last, p.evaluation_id desc
             """.formatted(CURRENT_SCOPE);
 
+    private static final String JOB_ACTIVITY_SQL = """
+            with counts as (
+                -- Reuse the summary's tenant and current-row checks; repeat evaluations count only once per job.
+                select e.job_id, count(distinct e.candidate_id) as evaluated_candidates
+                %s
+                group by e.job_id
+            )
+            -- Start from approved jobs so jobs without current evaluations are still eligible with a count of zero.
+            select j.id, j.title, coalesce(counts.evaluated_candidates, 0) as evaluated_candidates
+            from jobs j left join counts on counts.job_id = j.id
+            where j.organization_id = :tenant
+            order by evaluated_candidates desc, j.id
+            limit 10
+            """.formatted(CURRENT_SCOPE);
+
     private final NamedParameterJdbcTemplate jdbc;
 
     private static final String COVERAGE_SQL = """
@@ -117,6 +132,11 @@ public class DashboardSummaryQuery {
 
     public DashboardSummaryQuery(NamedParameterJdbcTemplate jdbc) {
         this.jdbc = jdbc;
+    }
+
+    public List<DashboardJobActivity> jobActivity(String tenant) {
+        return jdbc.query(JOB_ACTIVITY_SQL, scope(tenant, null), (rs, row) ->
+                new DashboardJobActivity(rs.getLong("id"), rs.getString("title"), rs.getLong("evaluated_candidates")));
     }
 
     public DashboardSummary read(String tenant, Long jobId) {

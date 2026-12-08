@@ -39,6 +39,11 @@ interface CoveragePage {
   size: number;
   items: { candidateId: number; candidateName: string | null }[];
 }
+interface JobActivity {
+  jobId: number;
+  jobTitle: string | null;
+  evaluatedCandidates: number;
+}
 
 @Component({
   selector: 'app-dashboard',
@@ -74,6 +79,14 @@ export class DashboardComponent {
     );
   }));
   readonly jobs$ = inject(CvIngestionService).getJobs().pipe(catchError(() => of(null)));
+
+  showJobActivity = false;
+  // Load on demand, independently of summary polling and the selected job filter.
+  readonly jobActivity$ = this.http.get<JobActivity[]>(`${this.base}/job-activity`).pipe(
+    timeout(15_000),
+    map(items => ({ items, max: Math.max(1, ...items.map(item => item.evaluatedCandidates)), failed: false })),
+    catchError(() => of({ items: [], max: 1, failed: true })),
+  );
 
   // Reset the snapshot on filter changes so an old job's counts are never shown as the new job's.
   readonly summary$ = this.filter.pipe(switchMap(jobId =>

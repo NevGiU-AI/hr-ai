@@ -970,9 +970,10 @@ version is the API contract version; the artifact suffix identifies the exact re
 their environment's base URL; the export does not embed a test or staging hostname. CI artifacts expire
 after 30 days.
 
-Closeout still requires deploying this revision to staging, reapplying the private overlay if needed, and
-checking Swagger UI and JSON through SSH, public health 200, and public documentation routes 404.
-Production documentation stays off.
+**Phase 6 complete.** Acceptance was reported successful after PR #334: CI published the versioned artifact
+for the merged revision; staging Swagger UI and OpenAPI JSON (contract version `1.0.0`) loaded over SSH;
+public health returned HTTP 200 and both public documentation URLs returned HTTP 404. Production documentation
+remains disabled. Next: the post-OpenAPI frontend design refresh.
 
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.

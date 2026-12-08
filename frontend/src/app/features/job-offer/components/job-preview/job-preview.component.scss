@@ -1,12 +1,11 @@
 .job-preview-card {
-    background: white;
-    border-radius: 8px;
-    padding: 2rem;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+    padding: clamp(1rem, 3vw, 2rem);
+    border-block-start: 4px solid var(--brand-logo-mint);
 }
 
 .job-content {
     line-height: 1.6;
+    overflow-wrap: anywhere;
 }
 
 .job-header {
@@ -21,7 +20,7 @@
 }
 
 .job-level {
-    color: #7f8c8d;
+    color: #43536b;
     font-size: 1.1rem;
     font-weight: 500;
     margin: 0;
@@ -34,7 +33,7 @@
 .section h4 {
     color: #2c3e50;
     margin-bottom: 1rem;
-    border-left: 4px solid #3498db;
+    border-left: 4px solid var(--brand-logo-blue);
     padding-left: 1rem;
 }
 
@@ -66,7 +65,7 @@ li {
 
 .skill-tag {
     background: #e8f4fd;
-    color: #2980b9;
+    color: #244b80;
     padding: 0.25rem 0.75rem;
     border-radius: 20px;
     font-size: 0.85rem;
@@ -77,7 +76,7 @@ li {
     background: #f8f9fa;
     padding: 1.5rem;
     border-radius: 6px;
-    border-left: 4px solid #e74c3c;
+    border-left: 4px solid var(--brand-logo-mint);
     white-space: pre-wrap;
     line-height: 1.8;
 }
@@ -105,11 +104,8 @@ li {
 
 .loading-card,
 .empty-state {
-    background: white;
-    border-radius: 8px;
-    padding: 3rem;
+    padding: clamp(1rem, 4vw, 3rem);
     text-align: center;
-    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
 }
 
 .empty-icon {
@@ -123,7 +119,7 @@ li {
 }
 
 .empty-state p {
-    color: #7f8c8d;
+    color: #43536b;
     margin: 0;
 }
 

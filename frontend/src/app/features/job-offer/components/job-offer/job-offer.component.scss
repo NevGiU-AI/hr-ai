@@ -1,0 +1,16 @@
+:host {
+  display: block;
+  min-height: calc(100vh - 5.05rem);
+  background: var(--brand-surface);
+  color: var(--brand-navy);
+}
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1.25rem;
+}
+.header h1 { width: 100%; margin: 0; }
+.header p { flex: 1 1 20rem; margin: 0; }

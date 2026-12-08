@@ -1000,6 +1000,36 @@ existing branding and two-row navigation issue; they are not redesign mockups.
   Preserve active-page indicators, role-based visibility, and existing routes. Verify keyboard navigation.
 - [ ] Review the proposed palette and menu against the reference screenshots before implementation.
 
+#### Proposed palette and navigation
+
+The current header lets navigation wrap, so the email and sign-out controls can move to a second row.
+Keep the navy shell and take mint, leaf green, and violet accents from the logo. Use light neutral
+surfaces for content and keep the logo's gradient in the brand mark rather than behind text.
+
+| Use | Proposed colors | Contrast |
+| --- | --- | --- |
+| Header | White `#FFFFFF` on navy `#172238` | 15.88:1 |
+| Page text | Navy `#172238` on light neutral `#F4F7FA` | 14.77:1 |
+| Primary action (including sign-in) | White on deep green `#23634D` | 7.09:1 |
+| Active header link | White on slate `#2C405B`, with a mint underline `#A9E8C3` | 10.54:1 text |
+| Focus | Leaf green `#C3DF84` on navy; violet `#69469A` on white | 10.75:1 / 7.13:1 |
+
+These are contrast calculations for solid color pairs, not acceptance of the rendered UI. Verify real states,
+including focused controls on filled backgrounds, during implementation.
+
+- **Wide:** logo and product name, then Generate job, Approved jobs, CVs & Evaluation, Dashboard, and CV chat
+  using the existing visibility rules. At the end, one Account disclosure contains the email, Change password,
+  admin-only Users and Security events, and Sign out. The email no longer participates in header layout.
+- **Narrow:** logo and product name plus a Menu button. Open a panel below the header for the same links and
+  account actions; do not wrap links into a permanent second row. Set the breakpoint by testing the widest
+  role configuration and zoom, not by assuming a specific device width.
+- **Interaction:** use native buttons and links, expose expanded state and current page, preserve DOM tab order,
+  and return focus to the opener when Escape dismisses a disclosure. Verify signed-out, admin, recruiter and
+  reviewer layouts, long emails, narrow widths, keyboard navigation, and screen-reader labels.
+
+Keep the first implementation scoped to the shared header and sign-in styling. Routes, authorization, and
+recruiter workflows stay unchanged. Review this proposal before changing the Angular templates.
+
 ### Post-refresh staging image retention
 
 Defer the retention policy until after the frontend design refresh. A staging image pull failed while writing to

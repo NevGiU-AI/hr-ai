@@ -8,6 +8,49 @@ import { DashboardComponent } from './dashboard.component';
 describe('Dashboard summary freshness', () => {
   const url = `${environment.apiUrl}/dashboard/summary`;
 
+  it('charts selected-job coverage and omits the percentage when there are no candidates', fakeAsync(() => {
+    spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
+    TestBed.configureTestingModule({
+      imports: [DashboardComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(DashboardComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const host: HTMLElement = fixture.nativeElement;
+    const counts = { approvedJobs: 1, candidateRecords: 8, candidatesWithCurrentEvaluation: 3, currentCandidateJobPairs: 3 };
+    try {
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiUrl}/jobs`).flush([{ id: 7, title: 'Engineer' }]);
+      tick();
+      http.expectOne(url).flush(counts);
+      fixture.detectChanges();
+      expect(host.querySelector('.coverage-bar')).toBeNull();
+
+      const job = host.querySelector<HTMLSelectElement>('#dashboard-job')!;
+      job.value = '7';
+      job.dispatchEvent(new Event('change'));
+      tick();
+      http.expectOne(`${url}?jobId=7`).flush(counts);
+      fixture.detectChanges();
+      expect(host.querySelector<HTMLElement>('.coverage-bar-filled')?.style.width).toBe('37.5%');
+      expect(host.querySelector('.coverage-bar')?.getAttribute('aria-hidden')).toBe('true');
+      const legend = host.querySelector('.coverage-legend')?.textContent?.replace(/\s+/g, ' ');
+      expect(legend).toContain('3 with a current evaluation');
+      expect(legend).toContain('5 without a current evaluation');
+
+      fixture.componentInstance.refresh();
+      http.expectOne(`${url}?jobId=7`).flush({
+        ...counts, candidateRecords: 0, candidatesWithCurrentEvaluation: 0, currentCandidateJobPairs: 0,
+      });
+      fixture.detectChanges();
+      expect(host.querySelector('.coverage-bar')).toBeNull();
+      expect(host.querySelector('.dashboard-coverage')?.textContent).toContain('No candidate records');
+      http.verify();
+    } finally {
+      fixture.destroy();
+    }
+  }));
+
   it('pauses polling while hidden, preserves failed refreshes, and resets on job changes', fakeAsync(() => {
     const hidden = spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
     TestBed.configureTestingModule({

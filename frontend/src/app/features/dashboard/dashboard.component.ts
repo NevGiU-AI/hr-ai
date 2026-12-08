@@ -1,4 +1,4 @@
-import { AsyncPipe, DatePipe, DecimalPipe, DOCUMENT } from '@angular/common';
+import { AsyncPipe, DatePipe, DecimalPipe, DOCUMENT, PercentPipe } from '@angular/common';
 import { HttpClient } from '@angular/common/http';
 import { Component, inject } from '@angular/core';
 import { RouterLink } from '@angular/router';
@@ -43,7 +43,7 @@ interface CoveragePage {
 @Component({
   selector: 'app-dashboard',
   standalone: true,
-  imports: [AsyncPipe, DatePipe, DecimalPipe, RouterLink],
+  imports: [AsyncPipe, DatePipe, DecimalPipe, PercentPipe, RouterLink],
   templateUrl: './dashboard.component.html',
   styleUrl: './dashboard.component.scss',
 })

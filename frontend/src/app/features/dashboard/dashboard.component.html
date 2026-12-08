@@ -59,9 +59,22 @@
       @if (job.value) {
         <section class="card card-body brand-panel dashboard-coverage mt-3" aria-labelledby="dashboard-insight">
           <h2 id="dashboard-insight" class="h5">Evaluation coverage</h2>
-          <p>Organization candidate records without a current evaluation for this job:
-            <strong>{{ counts.candidateRecords - counts.candidatesWithCurrentEvaluation | number }}</strong>.
-          </p>
+          @let withoutEvaluation = counts.candidateRecords - counts.candidatesWithCurrentEvaluation;
+          @if (counts.candidateRecords > 0) {
+            @let coverageRatio = counts.candidatesWithCurrentEvaluation / counts.candidateRecords;
+            <p><strong>{{ coverageRatio | percent:'1.0-1' }}</strong> of organization candidate records have a current evaluation for this job.</p>
+            <div class="coverage-bar" aria-hidden="true">
+              <span class="coverage-bar-filled" [style.width.%]="coverageRatio * 100"></span>
+            </div>
+          } @else {
+            <p>No candidate records to measure for this job.</p>
+          }
+          <ul class="coverage-legend list-unstyled">
+            <li><span class="coverage-swatch evaluated" aria-hidden="true"></span>
+              <strong>{{ counts.candidatesWithCurrentEvaluation | number }}</strong> with a current evaluation</li>
+            <li><span class="coverage-swatch unevaluated" aria-hidden="true"></span>
+              <strong>{{ withoutEvaluation | number }}</strong> without a current evaluation</li>
+          </ul>
           <p>This measures evaluation coverage, not applications or candidate suitability.</p>
           <button type="button" class="btn btn-outline-primary align-self-start" (click)="openCoverage()">View candidate records</button>
         </section>

@@ -956,6 +956,24 @@ The audit endpoint lists organization events newest first. It accepts only `page
 to 0 and 50; negative pages clamp to 0 and numeric sizes clamp to 1–100. The response includes the effective
 page and size and the total item and page counts. The contract uses no real credential or security-event examples.
 
+### 6G — Validate and export OpenAPI
+
+The backend CI test suite builds OpenAPI from the real MVC controllers with mocked collaborators and
+transcription enabled for documentation coverage. It compares all generated API methods and paths with
+the Spring MVC mappings and checks critical schemas and responses. No database, Redis, FFmpeg or live AI
+provider is needed for the export test. The export includes optional operations that a deployment may not enable.
+
+Run `mvn -B -ntp '-Dtest=OpenApi*ConfigurationTest' test` from `backend/` to reproduce the checks
+and write `backend/target/openapi/hr-ai-openapi-1.0.0.json` (path relative to the repository root).
+The backend CI job uploads this JSON as `hr-ai-openapi-1.0.0-<commit-sha>` after verification. The file
+version is the API contract version; the artifact suffix identifies the exact revision. Consumers choose
+their environment's base URL; the export does not embed a test or staging hostname. CI artifacts expire
+after 30 days.
+
+Closeout still requires deploying this revision to staging, reapplying the private overlay if needed, and
+checking Swagger UI and JSON through SSH, public health 200, and public documentation routes 404.
+Production documentation stays off.
+
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.

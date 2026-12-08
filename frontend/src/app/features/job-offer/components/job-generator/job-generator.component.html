@@ -1,5 +1,5 @@
-<div class="job-generator-card">
-  <div class="header text-center">
+<div class="brand-panel job-generator-card">
+  <div class="header">
     <h2 class="title">Generate Job Offer</h2>
     <p class="subtitle">Enter a brief description and let AI create a complete job offer</p>
   </div>
@@ -30,7 +30,7 @@
 
     <!-- Advanced Options Toggle -->
     <div class="advanced-toggle">
-      <button type="button" class="btn btn-link" (click)="toggleAdvanced()">
+      <button type="button" class="btn btn-link" [attr.aria-expanded]="isAdvancedOpen" (click)="toggleAdvanced()">
         Advanced Options
       </button>
     </div>
@@ -91,7 +91,7 @@
 
     <!-- Submit Button -->
     <div class="form-actions mt-3">
-      <button type="submit" class="btn btn-primary" [disabled]="jobForm.invalid || loading">
+      <button type="submit" class="btn btn-primary brand-primary" [disabled]="jobForm.invalid || loading">
         Generate Job Offer
       </button>
     </div>

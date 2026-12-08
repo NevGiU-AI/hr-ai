@@ -1,0 +1,13 @@
+:host {
+  display: block;
+  min-height: calc(100vh - 5.05rem);
+  background: var(--brand-surface);
+  color: var(--brand-navy);
+}
+
+.table-responsive { border-block-start: 4px solid var(--brand-logo-blue); }
+.table { margin: 0; min-width: 32rem; }
+.table :is(th, td) { padding: 0.75rem 1rem; overflow-wrap: anywhere; }
+// Keep short levels intact when a long summary competes for width.
+.table .job-level { min-width: 7rem; overflow-wrap: normal; }
+.table thead th { --bs-table-bg: #e8eef9; --bs-table-color: var(--brand-navy); }

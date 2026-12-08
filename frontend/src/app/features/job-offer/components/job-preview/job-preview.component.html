@@ -1,9 +1,10 @@
-<div class="job-preview-card" *ngIf="jobOffer && !isLoading">
-  <div class="preview-header text-center">
+<div class="brand-panel job-preview-card" *ngIf="jobOffer && !isLoading">
+  <div class="preview-header">
     <h3>Generated Job Offer</h3>
-    <div class="action-buttons d-flex gap-2 justify-content-between">
-      <div class="d-flex gap-2">
-        <button class="btn btn-outline" (click)="onEdit()">Edit</button>
+    <p>Review the draft before approving it.</p>
+    <div class="action-buttons d-flex flex-wrap gap-2 justify-content-between">
+      <div class="d-flex flex-wrap gap-2">
+        <button class="btn btn-outline-secondary" (click)="onEdit()">Edit</button>
         <button class="btn btn-secondary" id="regenerate-button" (click)="onRegenerate()">
           Regenerate
         </button>
@@ -12,7 +13,7 @@
       <!-- Edit mode actions -->
       <ng-container *ngIf="editMode">
         <div class="d-flex gap-2">
-          <button class="btn btn-success" (click)="onApprove()">Approve</button>
+          <button class="btn btn-success brand-primary" (click)="onApprove()">Approve</button>
           <button class="btn btn-secondary" (click)="onCancelEdit()">Cancel</button>
         </div>
       </ng-container>
@@ -235,12 +236,12 @@
 </div>
 
 <!-- Loading State -->
-<div class="loading-card mt-2 text-center" *ngIf="isLoading">
+<div class="brand-panel loading-card mt-2 text-center" *ngIf="isLoading">
   <app-loading-spinner></app-loading-spinner>
 </div>
 
 <!-- Empty State -->
-<div class="empty-state text-center mt-3" *ngIf="!jobOffer && !isLoading">
+<div class="brand-panel empty-state text-center mt-3" *ngIf="!jobOffer && !isLoading">
   <div class="empty-icon">💼</div>
   <h4>No Job Offer Generated</h4>
   <p>Enter a brief description above to generate your first AI-powered job offer.</p>

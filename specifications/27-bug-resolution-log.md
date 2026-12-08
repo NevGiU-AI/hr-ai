@@ -244,7 +244,25 @@ The failure did not reach application startup and was not an OpenAPI failure.
   Preserve their images and all volumes. Do not force removal or delete files inside containerd directly.
 
 After cleanup brought free space to 4.3 GB, the staging deployment retry was reported successful.
-The host was still 95% full immediately before the retry. The
-[staging retention policy](06-implementation-roadmap.md#post-refresh-staging-image-retention) and
-pre-pull disk-space check are deferred until after the frontend design refresh.
+The host was still 95% full immediately before the retry.
+
+### Recurrence — image downloaded but could not be unpacked
+
+A [later staging deployment](https://github.com/NevGiU-AI/hr-ai/actions/runs/48168162292/job/147840253290)
+for revision `ac207dacad71dde554e55404ebc548dae7c471ce` downloaded the image layer but failed with
+`no space left on device` while extracting `/app/app.jar` into a containerd overlay snapshot.
+The new backend did not start. Both services were still healthy on `f55985b`; the saved rollback
+revision was `edd79fa`. These replaced the protected revisions from the first incident, so the old
+cleanup list could not be reused without checking the current deployment manifests and container list.
+
+The root filesystem had 252 MB available. Two batches of six unused local backend images increased
+available space to 2.3 GB and then 4.2 GB. The active and rollback images and all volumes were left
+untouched. The retry was reported successful. Disk usage was still 95% immediately before the retry;
+post-deployment free space was not recorded. A pull can need space for both the downloaded layer and
+its unpacked contents, so a completed download is not proof that the filesystem has enough headroom.
+
+The cleanup restored enough space for a retry, but did not prevent recurrence. Follow-up remains open:
+[staging image retention](06-implementation-roadmap.md#post-refresh-staging-image-retention) and a
+pre-pull disk-space check. Use measured filesystem free space after cleanup rather than summing Docker's
+reported image sizes.
 

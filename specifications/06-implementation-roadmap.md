@@ -981,6 +981,18 @@ existing branding and two-row navigation issue; they are not redesign mockups.
   Preserve active-page indicators, role-based visibility, and existing routes. Verify keyboard navigation.
 - [ ] Review the proposed palette and menu against the reference screenshots before implementation.
 
+### Post-refresh staging image retention
+
+Defer the retention policy until after the frontend design refresh. A staging image pull failed while writing to
+containerd with 153 MB free on the root filesystem; targeted local image cleanup brought free space to 4.3 GB.
+See [BUG-004](27-bug-resolution-log.md#bug-004--staging-image-pull-failed-because-the-vps-disk-was-full) for
+the diagnosis and recovery evidence.
+
+- [ ] Define a staging-only retention policy that preserves every image referenced by a container and both the
+  active and previous deployment manifests. Keep volumes and registry images out of scope.
+- [ ] Preview candidates before deletion, avoid cleanup during deployment, and verify actual free space afterward.
+  Add a disk-space check before image pulls so low headroom is reported before a deployment fails.
+
 ### Post-refresh speech evaluation and BDD (deferred Step 12, before Phase 7)
 
 Start after the post-OpenAPI frontend design refresh is complete so the BDD scenarios exercise the refreshed UI.

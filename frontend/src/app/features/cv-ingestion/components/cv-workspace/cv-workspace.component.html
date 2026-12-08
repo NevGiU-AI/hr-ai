@@ -1,4 +1,4 @@
-<div class="workspace container my-4">
+<div class="workspace container brand-page py-4">
   <section class="hero">
     <p class="eyebrow">Candidate pipeline</p>
     <h1>CV ingestion & evaluation</h1>
@@ -8,7 +8,7 @@
   <div class="alert alert-danger" role="alert" *ngIf="error">{{ error }}</div>
   <div class="alert alert-info" role="status" *ngIf="notice">{{ notice }}</div>
 
-  <section class="panel" aria-labelledby="import-title">
+  <section class="panel brand-panel import-panel" aria-labelledby="import-title">
     <div class="section-heading">
       <div>
         <p class="step">Step 1</p>
@@ -25,7 +25,7 @@
           <span>{{ pdfFile?.name || 'Choose PDF' }}</span>
           <input type="file" accept="application/pdf,.pdf" (change)="selectPdf($event)" />
         </label>
-        <button class="btn btn-primary" type="button" [disabled]="!pdfFile || !!busyAction" (click)="uploadPdf()">
+        <button class="btn btn-primary brand-primary" type="button" [disabled]="!pdfFile || !!busyAction" (click)="uploadPdf()">
           {{ busyAction === 'pdf' ? 'Uploading…' : 'Upload PDF' }}
         </button>
       </article>
@@ -37,7 +37,7 @@
           <span>{{ archiveFile?.name || 'Choose ZIP' }}</span>
           <input type="file" accept="application/zip,.zip" (change)="selectArchive($event)" />
         </label>
-        <button class="btn btn-primary" type="button" [disabled]="!archiveFile || !!busyAction" (click)="uploadArchive()">
+        <button class="btn btn-primary brand-primary" type="button" [disabled]="!archiveFile || !!busyAction" (click)="uploadArchive()">
           {{ busyAction === 'archive' ? 'Importing…' : 'Upload ZIP' }}
         </button>
       </article>
@@ -53,7 +53,7 @@
     </div>
   </section>
 
-  <section class="panel" *ngIf="result" aria-labelledby="results-title">
+  <section class="panel brand-panel" *ngIf="result" aria-labelledby="results-title">
     <div class="section-heading">
       <div><p class="step">Import outcome</p><h2 id="results-title">Results</h2></div>
       <strong>{{ result.totalFiles }} file{{ result.totalFiles === 1 ? '' : 's' }}</strong>
@@ -65,9 +65,9 @@
       <div><strong>{{ result.skipped }}</strong><span>Skipped</span></div>
       <div><strong>{{ result.failed }}</strong><span>Failed</span></div>
     </div>
-    <div class="table-responsive">
+    <div class="table-responsive" role="region" aria-label="CV import results table" tabindex="0">
       <table class="table align-middle">
-        <thead><tr><th>File</th><th>Status</th><th>Candidate</th><th>Text</th><th>Notes</th></tr></thead>
+        <thead><tr><th scope="col">File</th><th scope="col">Status</th><th scope="col">Candidate</th><th scope="col">Text</th><th scope="col">Notes</th></tr></thead>
         <tbody>
           <tr *ngFor="let item of result.results; trackBy: trackResult">
             <td>{{ item.originalFilename }}</td>
@@ -86,13 +86,13 @@
   <ng-container *ngTemplateOutlet="candidateSearch"></ng-container>
   <ng-container *ngTemplateOutlet="candidateWorkspace"></ng-container>
 
-  <section class="panel" aria-labelledby="evaluation-title">
+  <section class="panel brand-panel evaluation-panel" aria-labelledby="evaluation-title">
     <div class="section-heading">
       <div><p class="step">Step 2</p><h2 id="evaluation-title">Evaluate against an approved job</h2></div>
       <p>Evaluation uses the extracted CV text and the approved job description.</p>
     </div>
     <ng-template #candidateSearch>
-    <form class="panel candidate-search" *ngIf="canUseCvChat" (ngSubmit)="searchCandidates()"
+    <form class="panel brand-panel candidate-search" *ngIf="canUseCvChat" (ngSubmit)="searchCandidates()"
           aria-labelledby="candidate-search-title">
       <div>
         <label id="candidate-search-title" for="candidate-search-query" class="form-label">Find candidate by name</label>
@@ -321,7 +321,7 @@
           <option *ngFor="let job of jobs" [ngValue]="job.id">{{ job.title }} · {{ job.level }}</option>
         </select>
       </label>
-      <button class="btn btn-success" type="button" [disabled]="!selectedCandidateId || !selectedJobId || !!busyAction" (click)="evaluate()">
+      <button class="btn btn-success brand-primary" type="button" [disabled]="!selectedCandidateId || !selectedJobId || !!busyAction" (click)="evaluate()">
         {{ busyAction === 'evaluation' ? 'Evaluating…' : 'Evaluate candidate' }}
       </button>
       <button *ngIf="isAdministrator" class="btn btn-outline-danger" type="button"
@@ -397,7 +397,7 @@
     <ng-container *ngTemplateOutlet="candidateComparison"></ng-container>
 
     <ng-template #candidateWorkspace>
-    <section class="panel candidate-details" *ngIf="candidateDetails as details" aria-labelledby="candidate-details-title">
+    <section class="panel brand-panel candidate-details" *ngIf="candidateDetails as details" aria-labelledby="candidate-details-title">
       <div class="details-heading">
         <div>
           <p class="step">Candidate details</p>
@@ -416,7 +416,7 @@
         <label>Location <input class="form-control" name="candidateLocation" maxlength="255" [(ngModel)]="draft.location" /></label>
         <label>Years of experience <input class="form-control" name="candidateExperience" type="number" min="0" max="100" [(ngModel)]="draft.yearsExperience" /></label>
         <div class="metadata-actions">
-          <button class="btn btn-sm btn-primary" type="submit" [disabled]="!draft.name.trim() || !!busyAction">
+          <button class="btn btn-sm btn-primary brand-primary" type="submit" [disabled]="!draft.name.trim() || !!busyAction">
             {{ busyAction === 'metadata' ? 'Saving…' : 'Save correction' }}
           </button>
           <button class="btn btn-sm btn-outline-secondary" type="button" [disabled]="!!busyAction"

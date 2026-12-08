@@ -1,7 +1,9 @@
+:host { display: block; min-height: calc(100vh - 5.05rem); background: var(--brand-surface); color: var(--brand-navy); }
 .chat-page { margin: 0 auto; max-width: 980px; padding: 2rem 1rem 4rem; }
-.hero h1 { color: #17233c; font-size: clamp(2rem, 5vw, 3.2rem); margin: 0; }
-.eyebrow { color: #1c5cc5; font-size: .78rem; font-weight: 800; letter-spacing: .09em; margin: 0; text-transform: uppercase; }
-.card { border: 1px solid #d7e0ef; border-radius: 1rem; padding: 1.25rem; }
+.hero h1 { color: var(--brand-navy); font-size: clamp(2rem, 5vw, 3.2rem); margin: 0; }
+.eyebrow { color: #244b80; font-size: .78rem; font-weight: 800; letter-spacing: .09em; margin: 0; text-transform: uppercase; }
+.reply-language, .card { padding: clamp(0.9rem, 3vw, 1.25rem); }
+.reply-language p { margin: .5rem 0 0; color: #43536b; }
 .recent { margin-bottom: 1rem; }
 .recent h2 { font-size: 1.1rem; }
 .recent-list { display: grid; gap: .5rem; }
@@ -27,22 +29,41 @@
 .scope-chip, .job-chip { background: #e7efff; border: 1px solid #b9cff8; border-radius: 999px; display: inline-flex; gap: .4rem; padding: .4rem .65rem; }
 .scope-chip button { background: transparent; border: 0; font-size: 1.1rem; line-height: 1; }
 .job-chip { background: #eff8ed; border-color: #bee0b7; }
-.scope-panel { align-items: center; background: #fff; border: 1px solid #d7e0ef; border-radius: 1rem; display: flex; gap: 1rem; justify-content: space-between; padding: 1rem; }
+.scope-panel { align-items: center; border-inline-start: 4px solid var(--brand-logo-mint); display: flex; gap: 1rem; justify-content: space-between; padding: 1rem; }
 .scope-panel > div:first-child { display: flex; flex-wrap: wrap; gap: .5rem; }
-.scope-actions { display: flex; gap: .5rem; }
+.scope-actions { display: flex; flex-wrap: wrap; gap: .5rem; }
+.scope-chip, .job-chip { max-width: 100%; overflow-wrap: anywhere; }
 .scope-editor { margin-top: 1rem; }
 .scope-editor h2 { font-size: 1.1rem; }
 .scope-editor-actions { display: flex; gap: .5rem; margin-top: 1rem; }
 .timeline { display: flex; flex-direction: column; gap: .8rem; min-height: 280px; padding: 1.25rem 0; }
 .timeline.welcome-only { min-height: 0; padding-top: 0; }
-.message { border-radius: 1rem; max-width: 85%; padding: .8rem 1rem; }
-.message.recruiter { align-self: flex-end; background: #1c67d8; color: #fff; }
-.message.assistant { align-self: flex-start; background: #f2f5fa; border: 1px solid #dce3ee; }
+.message { border-radius: 1rem; max-width: 85%; padding: .8rem 1rem; overflow-wrap: anywhere; }
+.message.recruiter { align-self: flex-end; background: linear-gradient(110deg, var(--brand-navy), var(--brand-active)); color: #fff; }
+.message.assistant { align-self: flex-start; background: #fff; border: 1px solid var(--brand-panel-border); border-inline-start: 4px solid var(--brand-logo-blue); }
 .message-role { font-size: .72rem; font-weight: 800; margin: 0 0 .35rem; text-transform: uppercase; }
 .message-content { margin: 0; white-space: pre-wrap; }
+.message-outcome { color: #43536b; font-size: .85rem; font-weight: 650; margin-bottom: .35rem; }
 .citations { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
-.citations a { background: #fff; border-radius: .4rem; padding: .25rem .45rem; }
+.citations a { background: #e8eef9; border: 1px solid var(--brand-panel-border); border-radius: .45rem; color: #244b80; padding: .3rem .55rem; }
+.citations a:hover { background: #dce6f6; }
+.assistant app-cv-chat-playback, .composer app-cv-chat-microphone {
+  display: block;
+  background: var(--brand-surface);
+  border: 1px solid var(--brand-panel-border);
+  border-radius: .55rem;
+  margin-top: .75rem;
+  padding: .15rem .65rem;
+  color: #43536b;
+}
 .empty, .thinking { color: #647089; text-align: center; }
-.composer { background: #fff; border: 1px solid #cbd7ea; border-radius: 1rem; padding: 1rem; position: sticky; bottom: 1rem; }
+.composer { border-block-start: 4px solid var(--brand-logo-mint); padding: 1rem; position: sticky; bottom: 1rem; }
+.discovery-composer { position: static; border-block-start-color: var(--brand-logo-blue); }
 .composer-footer { align-items: center; color: #647089; display: flex; font-size: .82rem; justify-content: space-between; margin-top: .6rem; }
-@media (max-width: 680px) { .scope-panel { align-items: stretch; flex-direction: column; } .message { max-width: 95%; } }
+@media (max-width: 680px) {
+  .scope-panel { align-items: stretch; flex-direction: column; }
+  .timeline { min-height: 0; }
+  .message { max-width: 100%; }
+  // Let the page scroll naturally when recording controls or the on-screen keyboard need room.
+  .composer { position: static; }
+}

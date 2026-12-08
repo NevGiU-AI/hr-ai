@@ -66,4 +66,33 @@ describe('AppComponent', () => {
     expect(brand.textContent).toContain('HR AI Recruitment');
   });
 
+  it('discloses account actions on request and restores focus on Escape', () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    const menu: HTMLButtonElement = fixture.nativeElement.querySelector('.nav-toggle');
+    const account: HTMLButtonElement = fixture.nativeElement.querySelector('[aria-controls="account-actions"]');
+    const panel: HTMLElement = fixture.nativeElement.querySelector('#account-actions');
+    expect(panel.hidden).toBeTrue();
+    menu.click();
+    account.click();
+    fixture.detectChanges();
+    expect(menu.getAttribute('aria-expanded')).toBe('true');
+    expect(account.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBeFalse();
+    expect(panel.textContent).toContain(user.email);
+
+    panel.querySelector('a')!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+    fixture.detectChanges();
+    expect(panel.hidden).toBeTrue();
+    expect(account.getAttribute('aria-expanded')).toBe('false');
+    expect(document.activeElement).toBe(account);
+  });
+
+  it('does not render navigation disclosures for a signed-out visitor', () => {
+    auth.user$.next(null);
+    const fixture = TestBed.createComponent(AppComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('nav, .nav-toggle')).toBeNull();
+  });
+
 });

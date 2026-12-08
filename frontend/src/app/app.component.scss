@@ -1,18 +1,20 @@
 .app-header {
   align-items: center;
-  background: #17233c;
+  background: var(--brand-navy);
   color: #fff;
   display: flex;
-  gap: 2rem;
+  gap: 1rem;
   justify-content: space-between;
-  padding: 0.9rem max(1rem, calc((100vw - 1180px) / 2));
+  padding: 0.65rem max(1rem, calc((100vw - 1360px) / 2));
+  position: relative;
+  z-index: 10;
 }
 
 .brand {
   align-items: center;
   display: inline-flex;
   flex: 0 0 auto;
-  height: 4.5rem;
+  height: 3.75rem;
   gap: 0.8rem;
   text-decoration: none;
 }
@@ -27,21 +29,58 @@
 
 .brand img {
   display: block;
-  height: 4rem;
+  height: 3.25rem;
   object-fit: contain;
   width: auto;
 }
 
-nav { display: flex; flex-wrap: wrap; gap: 0.4rem; }
-nav a { border-radius: 0.4rem; color: #dce5f5; padding: 0.5rem 0.75rem; text-decoration: none; }
-nav a:hover, nav a.active { background: #2d4169; color: #fff; }
-.signed-in-user { align-self: center; color: #bfcce2; font-size: 0.85rem; margin-left: 0.5rem; }
-nav button { background: transparent; border: 1px solid #7083a3; border-radius: 0.4rem; color: #fff; cursor: pointer; padding: 0.45rem 0.7rem; }
-nav button:hover { background: #2d4169; }
+nav { display: flex; align-items: center; gap: 0.25rem; white-space: nowrap; }
+nav a, .app-header button {
+  border-radius: 0.4rem;
+  color: #fff;
+  padding: 0.5rem 0.65rem;
+  text-decoration: none;
+}
+nav a:hover, .app-header button:hover, nav a.active { background: var(--brand-active); }
+nav a.active { box-shadow: inset 0 -3px var(--brand-mint); }
+.app-header button { background: transparent; border: 1px solid #8295b0; cursor: pointer; }
+.app-header :is(a, button):focus-visible { outline: 2px solid var(--brand-focus-dark); outline-offset: 2px; }
+.nav-toggle { display: none; }
+.account { position: relative; margin-inline-start: 0.5rem; }
+.account-panel {
+  position: absolute;
+  inset: calc(100% + 0.5rem) 0 auto auto;
+  display: grid;
+  gap: 0.25rem;
+  width: min(18rem, calc(100vw - 2rem));
+  padding: 0.5rem;
+  background: #fff;
+  border: 1px solid #dbe2ee;
+  border-radius: 0.5rem;
+  box-shadow: 0 0.5rem 1.5rem #17223826;
+  color: var(--brand-navy);
+}
+.account-panel[hidden] { display: none; }
+.account-panel :is(a, button) { color: inherit; text-align: start; }
+.account-panel :is(a, button):hover, .account-panel a.active { background: var(--brand-surface); }
+.account-panel :is(a, button):focus-visible { outline-color: var(--brand-focus-light); }
+.signed-in-user { padding: 0.5rem 0.65rem; font-size: 0.85rem; overflow-wrap: anywhere; white-space: normal; }
 
-@media (max-width: 680px) {
-  .app-header { align-items: flex-start; flex-direction: column; gap: 0.5rem; }
-  .brand { height: 3.5rem; }
-  .brand img { height: 3rem; }
-  .brand span { font-size: 1rem; }
+@media (max-width: 67rem) {
+  .nav-toggle { display: block; flex-shrink: 0; }
+  nav {
+    display: none;
+    position: absolute;
+    inset: 100% 0 auto;
+    padding: 0.75rem 1rem;
+    background: var(--brand-navy);
+    max-height: 75vh;
+    overflow-y: auto;
+  }
+  nav.nav-open { display: grid; align-items: stretch; }
+  .account { margin-inline-start: 0; }
+  .account-panel { position: static; width: 100%; margin-top: 0.5rem; }
+  .brand { gap: 0.5rem; min-width: 0; }
+  .brand img { height: 2.5rem; }
+  .brand span { font-size: 1rem; white-space: normal; }
 }

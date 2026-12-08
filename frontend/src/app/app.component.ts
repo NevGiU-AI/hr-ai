@@ -1,5 +1,5 @@
 import { AsyncPipe, NgIf } from '@angular/common';
-import { Component, inject } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 import { AuthService } from './core/auth/auth.service';
 
@@ -13,8 +13,36 @@ export class AppComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
   title = 'HR AI Recruitment';
+  readonly menuOpen = signal(false);
+  readonly accountOpen = signal(false);
+
+  toggleMenu(): void {
+    this.menuOpen.update(open => !open);
+    this.accountOpen.set(false);
+  }
+
+  closeNavigation(): void {
+    this.menuOpen.set(false);
+    this.accountOpen.set(false);
+  }
+
+  dismissNavigation(event: Event, menuButton: HTMLButtonElement, accountButton: HTMLButtonElement): void {
+    // Close the innermost disclosure first so focus never stays inside a hidden panel.
+    if (this.accountOpen()) {
+      this.accountOpen.set(false);
+      accountButton.focus();
+    } else if (this.menuOpen() && menuButton.getClientRects().length) {
+      this.closeNavigation();
+      menuButton.focus();
+    } else {
+      return;
+    }
+    event.preventDefault();
+    event.stopPropagation();
+  }
 
   logout(): void {
+    this.closeNavigation();
     this.auth.logout().subscribe({
       next: () => this.router.navigateByUrl('/login'),
       error: () => this.router.navigateByUrl('/login'),

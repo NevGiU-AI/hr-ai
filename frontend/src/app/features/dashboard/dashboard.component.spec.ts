@@ -8,6 +8,39 @@ import { DashboardComponent } from './dashboard.component';
 describe('Dashboard summary freshness', () => {
   const url = `${environment.apiUrl}/dashboard/summary`;
 
+  it('loads the organization job chart only on demand and scales bars by the highest count', fakeAsync(() => {
+    spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
+    TestBed.configureTestingModule({
+      imports: [DashboardComponent],
+      providers: [provideHttpClient(), provideHttpClientTesting(), provideRouter([])],
+    });
+    const fixture = TestBed.createComponent(DashboardComponent);
+    const http = TestBed.inject(HttpTestingController);
+    const host: HTMLElement = fixture.nativeElement;
+    const activityUrl = `${environment.apiUrl}/dashboard/job-activity`;
+    try {
+      fixture.detectChanges();
+      http.expectOne(`${environment.apiUrl}/jobs`).flush([]);
+      tick();
+      http.expectOne(url).flush({ approvedJobs: 3, candidateRecords: 8, candidatesWithCurrentEvaluation: 4, currentCandidateJobPairs: 6 });
+      http.expectNone(activityUrl);
+      host.querySelector<HTMLButtonElement>('[aria-controls="job-activity-results"]')!.click();
+      fixture.detectChanges();
+      http.expectOne(activityUrl).flush([
+        { jobId: 7, jobTitle: 'Engineer', evaluatedCandidates: 4 },
+        { jobId: 8, jobTitle: 'Analyst', evaluatedCandidates: 2 },
+        { jobId: 9, jobTitle: 'Designer', evaluatedCandidates: 0 },
+      ]);
+      fixture.detectChanges();
+      expect(Array.from(host.querySelectorAll<HTMLElement>('.job-activity-track span')).map(bar => bar.style.width))
+        .toEqual(['100%', '50%', '0%']);
+      expect(host.querySelector('.job-activity-list')?.textContent).toContain('Designer');
+      http.verify();
+    } finally {
+      fixture.destroy();
+    }
+  }));
+
   it('charts selected-job coverage and omits the percentage when there are no candidates', fakeAsync(() => {
     spyOnProperty(document, 'hidden', 'get').and.returnValue(false);
     TestBed.configureTestingModule({

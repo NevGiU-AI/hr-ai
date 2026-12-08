@@ -17,6 +17,8 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
+import java.util.List;
+
 @RestController
 @Tag(name = "Dashboard", description = "Organization-scoped reads for ADMIN, RECRUITER, or REVIEWER.")
 @SecurityRequirement(name = "sessionCookie")
@@ -27,6 +29,18 @@ public class DashboardSummaryController {
 
     public DashboardSummaryController(DashboardSummaryQuery query) {
         this.query = query;
+    }
+
+    @GetMapping("/api/dashboard/job-activity")
+    @Operation(summary = "Compare current evaluation activity across approved jobs",
+            description = "Returns up to ten jobs ranked by distinct candidates with a current evaluation, "
+                    + "breaking ties by job ID. These counts do not represent applications or conversion rates.")
+    @ApiResponse(responseCode = "200", description = "Organization-scoped job activity", useReturnTypeSchema = true,
+            headers = @Header(name = "Cache-Control", description = "no-store", schema = @Schema(type = "string")))
+    @ApiResponse(responseCode = "403", description = "Access denied",
+            content = @Content(mediaType = "application/json", schema = @Schema(implementation = SecurityError.class)))
+    public ResponseEntity<List<DashboardJobActivity>> jobActivity(@AuthenticationPrincipal AppUserPrincipal actor) {
+        return ResponseEntity.ok().cacheControl(CacheControl.noStore()).body(query.jobActivity(actor.organizationId()));
     }
 
     @GetMapping("/api/dashboard/unevaluated-candidates")

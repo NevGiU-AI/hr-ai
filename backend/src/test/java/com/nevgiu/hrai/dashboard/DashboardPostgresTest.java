@@ -53,6 +53,15 @@ class DashboardPostgresTest {
 
         verify(dashboard, named, null, new DashboardSummary(100, 1000, 1000, 2000));
         verify(dashboard, named, 1L, new DashboardSummary(100, 1000, 20, 20));
+        var activity = dashboard.jobActivity("tenant-0");
+        assertThat(activity).hasSize(10);
+        assertThat(activity.getFirst().jobId()).isEqualTo(1L);
+        assertThat(activity).allSatisfy(job -> assertThat(job.evaluatedCandidates()).isEqualTo(20L));
+
+        jdbc.update("update candidate_evaluations set invalidated_at = now() where organization_id = 'tenant-0'");
+        assertThat(dashboard.jobActivity("tenant-0")).hasSize(10)
+                .allSatisfy(job -> assertThat(job.evaluatedCandidates()).isZero());
+        assertThat(dashboard.jobActivity("missing-tenant")).isEmpty();
     }
 
     private void verify(DashboardSummaryQuery dashboard, NamedParameterJdbcTemplate named, Long jobId,

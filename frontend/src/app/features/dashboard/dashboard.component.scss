@@ -18,6 +18,12 @@
 .dashboard-metric > p { font-weight: 700; font-variant-numeric: tabular-nums; }
 .dashboard-metric > :is(a, button) { align-self: flex-start; margin-block-start: auto; }
 .dashboard-coverage { border-inline-start: 4px solid var(--brand-logo-mint); }
+.coverage-bar { height: 1rem; border-radius: 0.4rem; overflow: hidden; background: var(--brand-logo-blue); }
+.coverage-bar-filled { display: block; height: 100%; background: var(--brand-green); }
+.coverage-legend { display: flex; flex-wrap: wrap; gap: 0.4rem 1.25rem; margin-block: 0.75rem; }
+.coverage-swatch { display: inline-block; width: 0.75rem; height: 0.75rem; margin-inline-end: 0.25rem; border-radius: 0.15rem; }
+.coverage-swatch.evaluated { background: var(--brand-green); }
+.coverage-swatch.unevaluated { background: var(--brand-logo-blue); }
 .dashboard-results .table { margin-block-end: 0; }
 .dashboard-results .table-responsive { margin-block-end: 0.75rem; }
 .dashboard-results th { --bs-table-bg: #e8eef9; --bs-table-color: var(--brand-navy); }

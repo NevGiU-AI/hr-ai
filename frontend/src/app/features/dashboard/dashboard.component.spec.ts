@@ -71,6 +71,35 @@ describe('Dashboard summary freshness', () => {
       expect(legend).toContain('3 with a current evaluation');
       expect(legend).toContain('5 without a current evaluation');
 
+      host.querySelector<HTMLButtonElement>('.dashboard-coverage button')!.click();
+      http.expectOne(req => req.url === `${environment.apiUrl}/dashboard/unevaluated-candidates`
+        && req.params.get('jobId') === '7' && req.params.get('page') === '0').flush({
+        page: 0, size: 2, total: 5, items: [
+          { candidateId: 9, candidateName: 'Candidate Nine' },
+          { candidateId: 10, candidateName: 'Candidate Ten' },
+        ],
+      });
+      fixture.detectChanges();
+      expect(host.querySelector('.dashboard-coverage')?.nextElementSibling?.getAttribute('aria-labelledby'))
+        .toBe('dashboard-coverage-title');
+
+      host.querySelectorAll<HTMLButtonElement>('.coverage-pagination button')[1].click();
+      http.expectOne(req => req.url === `${environment.apiUrl}/dashboard/unevaluated-candidates`
+        && req.params.get('jobId') === '7' && req.params.get('page') === '1').flush({
+        page: 1, size: 2, total: 5, items: [
+          { candidateId: 11, candidateName: 'Ada Recruit' },
+          { candidateId: 12, candidateName: null },
+        ],
+      });
+      fixture.detectChanges();
+      expect(host.querySelector('.coverage-results-count')?.textContent?.replace(/\s+/g, ' '))
+        .toContain('Showing 3–4 of 5 matching records');
+      const links = Array.from(host.querySelectorAll<HTMLAnchorElement>('.coverage-candidates a'));
+      expect(links.map(link => link.getAttribute('href'))).toEqual([
+        '/candidates/import?candidateId=11', '/candidates/import?candidateId=12',
+      ]);
+      expect(links[1].textContent).toContain('Candidate 12');
+
       fixture.componentInstance.refresh();
       http.expectOne(`${url}?jobId=7`).flush({
         ...counts, candidateRecords: 0, candidatesWithCurrentEvaluation: 0, currentCandidateJobPairs: 0,

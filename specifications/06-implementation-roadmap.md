@@ -883,6 +883,23 @@ interactive API submissions in this slice; normal session and CSRF requirements 
 Staging can opt in using the [private staging OpenAPI runbook](20-private-staging-openapi.md). Keep the
 docs routes outside the Caddy public API allowlist and leave the feature off in production.
 
+Staging acceptance reported after PR #328: Swagger UI and JSON loaded over SSH; public health returned 200
+and both public documentation URLs returned 404 after enablement.
+
+### 6B — Authentication and shared errors
+
+The Authentication group describes CSRF bootstrap, sign-in, identity lookup, sign-out, and self-service password
+change. Keep the cookie returned by bootstrap, send the token using the returned header name on writes (including
+login), and keep the rotated cookie returned after login. Logout invalidates the current session; password change
+revokes the account's sessions. Bootstrap again before signing back in.
+
+Use the HTTP status first. Security filters and rejected login use a short JSON body such as
+`{"status":401,"message":"Authentication required"}`. Application-handled errors use `ApiError`, which also
+includes timestamp, error, path, and field-level validation details when applicable. A 403 can mean CSRF failure
+even before authentication is evaluated, or insufficient permissions on a protected operation. A tenant-scoped
+lookup may intentionally return 404 for a resource that exists outside the caller's scope. A proxy-generated 404
+may have no JSON body; clients should not assume every error has the same schema.
+
 - [x] Add and configure Springdoc OpenAPI for the Spring Boot backend.
 - [ ] Document every supported endpoint, request model, response model, validation rule, and HTTP status.
 - [ ] Document the shared API error contract and provide safe example payloads without candidate personal data or credentials.

@@ -4,12 +4,12 @@ import { JobPreviewComponent } from '../job-preview/job-preview.component';
 import { JobService } from '../../services/job.service';
 import { JobGenerationRequest } from '../../models/job-generation.models';
 import { JobGenerationResponse } from '../../models/job-generation-response.models';
-import { Router } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { HttpErrorResponse } from '@angular/common/http';
 
 @Component({
   selector: 'app-job-offer',
-  imports: [JobGeneratorComponent, JobPreviewComponent],
+  imports: [JobGeneratorComponent, JobPreviewComponent, RouterLink],
   templateUrl: './job-offer.component.html',
   styleUrls: ['./job-offer.component.scss']
 })
@@ -18,6 +18,7 @@ export class JobOfferComponent {
   isLoading: boolean = false;
   originalBrief: JobGenerationRequest | null = null;
   error: string | null = null;
+  approvedTitle: string | null = null;
   private jobService = inject(JobService);
 
   private router = inject(Router);
@@ -27,6 +28,7 @@ export class JobOfferComponent {
   onGenerateOffer(request: JobGenerationRequest): void {
     this.isLoading = true;
     this.error = null;
+    this.approvedTitle = null;
     // Do not leave an earlier draft visible while a replacement is loading or after its provider call fails.
     this.generatedJobOffer = null;
     this.originalBrief = request;
@@ -65,7 +67,7 @@ export class JobOfferComponent {
       next: () => {
         this.generatedJobOffer = null;
         this.originalBrief = null;
-        alert('Job offer approved successfully!');
+        this.approvedTitle = offer.jobOffer.inferredTitle.trim() || 'Job offer';
       },
       error: (error) => {
         console.error('Error approving job offer:', error);

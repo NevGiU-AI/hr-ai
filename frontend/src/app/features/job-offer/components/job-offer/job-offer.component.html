@@ -9,6 +9,12 @@
   </header>
 
   <div class="content">
+    @if (approvedTitle; as title) {
+      <div class="alert alert-success">
+        <p class="mb-2" role="status"><strong>{{ title }}</strong> was approved successfully.</p>
+        <a class="alert-link" routerLink="/jobs/job-listing">View Approved Offers</a>
+      </div>
+    }
     <!-- Job Offer Input -->
     <div class="job-offer-input">
       <app-job-generator

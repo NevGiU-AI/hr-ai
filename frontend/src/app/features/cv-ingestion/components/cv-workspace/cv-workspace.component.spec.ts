@@ -862,29 +862,34 @@ describe('CvWorkspaceComponent', () => {
   });
 
   it('confirms and erases a candidate as an administrator', () => {
-    spyOn(window, 'confirm').and.returnValue(true);
     service.eraseCandidate.and.returnValue(of(void 0));
     component.evaluation = evaluationResponse();
 
     component.eraseCandidate();
 
-    expect(window.confirm).toHaveBeenCalled();
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    expect(dialog.open).toBeTrue();
+    expect(document.activeElement).toBe(dialog.querySelector('button'));
+    expect(service.eraseCandidate).not.toHaveBeenCalled();
+    dialog.querySelector<HTMLButtonElement>('button:last-child')!.click();
     expect(service.eraseCandidate).toHaveBeenCalledOnceWith(7);
     expect(component.evaluation).toBeNull();
     expect(service.getCandidates).toHaveBeenCalledTimes(2);
   });
 
   it('does not erase when confirmation is cancelled', () => {
-    spyOn(window, 'confirm').and.returnValue(false);
-
     component.eraseCandidate();
+    fixture.detectChanges();
+    const dialog = fixture.nativeElement.querySelector('dialog') as HTMLDialogElement;
+    dialog.dispatchEvent(new Event('cancel', { cancelable: true }));
 
+    expect(dialog.open).toBeFalse();
     expect(service.eraseCandidate).not.toHaveBeenCalled();
   });
 
   it('disables candidate erasure while any associated document is under legal hold', () => {
     component.candidateDetails!.documents[0].legalHold = true;
-    const confirm = spyOn(window, 'confirm');
     fixture.detectChanges();
 
     component.eraseCandidate();
@@ -893,7 +898,8 @@ describe('CvWorkspaceComponent', () => {
       .find((button) => button.nativeElement.textContent.includes('Erase candidate'))!;
     expect(eraseButton.nativeElement.disabled).toBeTrue();
     expect(fixture.nativeElement.textContent).toContain('cannot be erased until all legal holds are released');
-    expect(confirm).not.toHaveBeenCalled();
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('dialog').open).toBeFalse();
     expect(service.eraseCandidate).not.toHaveBeenCalled();
   });
 

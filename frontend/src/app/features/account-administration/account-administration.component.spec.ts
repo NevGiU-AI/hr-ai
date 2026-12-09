@@ -95,10 +95,12 @@ describe('AccountAdministrationComponent', () => {
       id: 2, email: 'user@example.com', organizationId: 'default', enabled: true, roles: ['RECRUITER'],
       locked: false, lockoutRemainingSeconds: 0,
     };
-    spyOn(window, 'confirm').and.returnValue(true);
     api.revokeSessions.and.returnValue(of({ revokedSessions: 2 }));
 
     component.revokeSessions(account);
+    fixture.detectChanges();
+    expect(api.revokeSessions).not.toHaveBeenCalled();
+    (fixture.nativeElement.querySelector('dialog button:last-child') as HTMLButtonElement).click();
 
     expect(api.revokeSessions).toHaveBeenCalledWith(2);
     expect(component.success).toContain('2 active sessions');

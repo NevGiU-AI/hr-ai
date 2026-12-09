@@ -1,21 +1,110 @@
 #!/bin/sh
 set -eu
 
-if [ "$#" -eq 1 ] && [ "$1" = "--rollback" ]; then
-  rollback_requested=true
-elif [ "$#" -eq 2 ]; then
-  rollback_requested=false
-else
+mode=deploy
+if [ "$#" -ge 2 ] && [ "$1" = "--staging-image-cleanup" ]; then
+  mode=cleanup
+  shift
+  apply_cleanup=false
+  if [ "$1" = "--apply" ]; then
+    apply_cleanup=true
+    shift
+  fi
+  if [ "$#" -eq 0 ]; then
+    echo "Supply at least one explicit application image tag" >&2
+    exit 2
+  fi
+elif [ "$#" -eq 1 ] && [ "$1" = "--rollback" ]; then
+  mode=rollback
+elif [ "$#" -ne 2 ]; then
   echo "Usage: $0 <backend-image> <frontend-image> | --rollback" >&2
+  echo "       $0 --staging-image-cleanup [--apply] <image-tag>..." >&2
   exit 2
 fi
 
 deploy_dir=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 cd "$deploy_dir"
 
+if [ "${HR_AI_STAGING_DISK_POLICY:-}" = true ]; then
+  # A kernel lock is released on exit, including when a deploy is interrupted.
+  exec 9>>.staging-deploy.lock
+  if ! flock -n 9; then
+    echo "Cannot acquire staging deployment/cleanup lock; retry when staging is idle" >&2
+    exit 1
+  fi
+elif [ "$mode" = cleanup ]; then
+  echo "Image cleanup is staging-only; HR_AI_STAGING_DISK_POLICY=true is required" >&2
+  exit 2
+fi
+
 if [ ! -r .env ]; then
   echo "Missing readable $deploy_dir/.env" >&2
   exit 1
+fi
+
+check_pull_space() {
+  docker_root=$(docker info --format '{{.DockerRootDir}}')
+  # Staging uses containerd's image store. Check both stores in case they
+  # are on different filesystems. df -Pk reports available 1 KiB blocks.
+  for store in "$docker_root" /var/lib/containerd; do
+    stats=$(LC_ALL=C df -Pk -- "$store") || return 1
+    available=$(printf '%s\n' "$stats" | awk 'NR == 2 { print $4 }')
+    case "$available" in
+      ''|*[!0-9]*) echo "Cannot determine free space for $store" >&2; return 1 ;;
+    esac
+    if [ "$available" -lt 4194304 ]; then
+      echo "Staging pull blocked: $store has $available KiB available; need at least 4194304 KiB (4 GiB). See staging runbook." >&2
+      return 1
+    fi
+  done
+}
+
+cleanup_images() {
+  protected_refs=
+  protected_ids=
+  for manifest in .images.env .images.env.previous; do
+    # These manifests are written by this script. Never source them as shell.
+    refs=$(awk -F= '
+      $1 == "BACKEND_IMAGE" && NF == 2 && $2 != "" { backend = $2; b++ }
+      $1 == "FRONTEND_IMAGE" && NF == 2 && $2 != "" { frontend = $2; f++ }
+      END { if (b != 1 || f != 1) exit 1; print backend; print frontend }
+    ' "$manifest") || { echo "Cannot read both image references from $manifest" >&2; return 1; }
+    for ref in $refs; do
+      id=$(docker image inspect --format '{{.Id}}' "$ref") || return 1
+      protected_refs="$protected_refs $ref"
+      protected_ids="$protected_ids $id"
+    done
+  done
+  containers=$(docker ps -aq) || return 1
+  for container in $containers; do
+    id=$(docker inspect --format '{{.Image}}' "$container") || return 1
+    protected_ids="$protected_ids $id"
+  done
+
+  # Validate the entire batch before any deletion. Also protect aliases
+  # that resolve to an image ID used by a container or rollback manifest.
+  for ref do
+    if ! printf '%s\n' "$ref" | grep -Eq '^ghcr\.io/nevgiu-ai/hr-ai/hr-ai-(backend|frontend):[0-9a-f]{40}$'; then
+      echo "Not an immutable HR AI application image tag: $ref" >&2
+      return 1
+    fi
+    id=$(docker image inspect --format '{{.Id}}' "$ref") || return 1
+    case " $protected_refs " in *" $ref "*) echo "Protected manifest reference: $ref" >&2; return 1 ;; esac
+    case " $protected_ids " in *" $id "*) echo "Protected image ID: $ref" >&2; return 1 ;; esac
+  done
+
+  if [ "$apply_cleanup" = false ]; then
+    printf 'Would remove local image tag: %s\n' "$@"
+    return
+  fi
+  # No --force, no parent pruning, and no container or volume operations.
+  docker image rm --no-prune "$@" || return 1
+  df -h /var/lib/containerd
+}
+
+if [ "$mode" = cleanup ]; then
+  cleanup_images "$@"
+  exit $?
 fi
 
 compose() {
@@ -82,13 +171,17 @@ wait_for_stack() {
   return 1
 }
 
-if [ "$rollback_requested" = true ]; then
+if [ "$mode" = rollback ]; then
   rollback
   exit $?
 fi
 
 backend_image=$1
 frontend_image=$2
+
+if [ "${HR_AI_STAGING_DISK_POLICY:-}" = true ]; then
+  check_pull_space
+fi
 
 if [ ! -r .images.env ]; then
   printf 'BACKEND_IMAGE=%s\nFRONTEND_IMAGE=%s\n' "$backend_image" "$frontend_image" > .images.env

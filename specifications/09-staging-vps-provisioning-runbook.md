@@ -1101,3 +1101,40 @@ Staging is ready for automated validation only when:
 - Functional smoke tests and persistence checks pass with non-production data.
 - The GitHub `staging` environment holds separate deployment credentials.
 
+## Staging disk headroom and local image retention
+
+The staging deployment checks for at least 4 GiB available on the filesystems backing Docker's data directory
+and `/var/lib/containerd` before pulling either application image. A failed check leaves the existing
+deployment and rollback manifests untouched. The threshold is an operational buffer, not a guarantee:
+Docker needs room for both compressed layers and unpacked files. Production does not opt into this policy.
+
+On the staging VPS, wait for the **entire** deployment workflow to finish, including public smoke tests.
+The deployment and cleanup commands share a lock while they run on the VPS; that lock does not span the
+workflow's public smoke tests. Check space and identify older local application tags:
+
+```bash
+cd /opt/nevgiu/deploy
+df -h /var/lib/containerd
+docker image ls ghcr.io/nevgiu-ai/hr-ai/hr-ai-backend
+docker image ls ghcr.io/nevgiu-ai/hr-ai/hr-ai-frontend
+grep -H -E '^(BACKEND_IMAGE|FRONTEND_IMAGE)=' .images.env .images.env.previous
+```
+
+Confirm you're logged in to staging before enabling the policy flag. Pick a small batch of old tags
+that are no longer needed, using their full repository and 40-character
+revision. Preview first, then pass the exact same references with `--apply`. For example, set
+`old_backend` to a full image reference selected from the listing above:
+
+```bash
+HR_AI_STAGING_DISK_POLICY=true ./deploy.sh --staging-image-cleanup "$old_backend"
+# Run only after reviewing the preview:
+HR_AI_STAGING_DISK_POLICY=true ./deploy.sh --staging-image-cleanup --apply "$old_backend"
+df -h /var/lib/containerd
+```
+
+The command refuses tags in either manifest, aliases of those image IDs, and images used by running or
+stopped containers. It also refuses cleanup if it cannot resolve the current or rollback images.
+Cleanup removes local tags using Docker; it does not touch volumes, containers, or GHCR.
+Shared layers may keep the actual space reclaimed below the listed image size. Check `df` after each batch,
+then rerun the deployment once there is enough headroom. Do not delete files directly under containerd
+or use a broad prune to get past the check.

@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { ConfirmationDialog, ConfirmationDialogComponent } from '../../shared/components/confirmation-dialog.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -10,11 +11,13 @@ import { AuthService } from '../../core/auth/auth.service';
 @Component({
   selector: 'app-account-administration',
   standalone: true,
-  imports: [CommonModule, ReactiveFormsModule],
+  imports: [CommonModule, ReactiveFormsModule, ConfirmationDialogComponent],
+  providers: [ConfirmationDialog],
   templateUrl: './account-administration.component.html',
   styleUrl: './account-administration.component.scss',
 })
 export class AccountAdministrationComponent implements OnInit {
+  private readonly confirmation = inject(ConfirmationDialog);
   private readonly accountsApi = inject(AccountAdministrationService);
   private readonly formBuilder = inject(FormBuilder);
   private readonly auth = inject(AuthService);
@@ -121,13 +124,25 @@ export class AccountAdministrationComponent implements OnInit {
 
   toggleStatus(account: Account): void {
     const enabled = !account.enabled;
-    if (!enabled && !window.confirm(`Disable ${account.email} and sign out all active sessions?`)) return;
+    if (!enabled) {
+      this.confirmation.open({ title: 'Disable account?', message: `Disable ${account.email} and sign out all active sessions?`,
+        action: 'Disable account', destructive: true }, () => this.updateStatus(account, false));
+      return;
+    }
+    this.updateStatus(account, true);
+  }
+
+  private updateStatus(account: Account, enabled: boolean): void {
     this.runAccountAction(account.id, this.accountsApi.updateStatus(account.id, enabled),
       `${account.email} is now ${enabled ? 'enabled' : 'disabled'}.`);
   }
 
   revokeSessions(account: Account): void {
-    if (!window.confirm(`Sign out ${account.email} from all active sessions?`)) return;
+    this.confirmation.open({ title: 'Revoke active sessions?', message: `Sign out ${account.email} from all active sessions?`,
+      action: 'Revoke sessions' }, () => this.revokeConfirmed(account));
+  }
+
+  private revokeConfirmed(account: Account): void {
     this.busyAccountId = account.id;
     this.clearMessages();
     this.accountsApi.revokeSessions(account.id).pipe(
@@ -151,7 +166,11 @@ export class AccountAdministrationComponent implements OnInit {
       this.error = 'Reset passwords must contain between 12 and 128 characters.';
       return;
     }
-    if (!window.confirm(`Reset the password and revoke all sessions for ${account.email}?`)) return;
+    this.confirmation.open({ title: 'Reset password?', message: `Reset the password and revoke all sessions for ${account.email}?`,
+      action: 'Reset password' }, () => this.resetConfirmed(account, password));
+  }
+
+  private resetConfirmed(account: Account, password: string): void {
     this.busyAccountId = account.id;
     this.clearMessages();
     this.accountsApi.resetPassword(account.id, password).pipe(

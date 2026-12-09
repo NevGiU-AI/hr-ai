@@ -5,6 +5,7 @@ import { JobService } from '../../services/job.service';
 import { of, throwError } from 'rxjs';
 import { MOCK_JOB_GENERATION_RESPONSE, MOCK_JOB_GENERATION_REQUEST } from '../../mocks/job-data';
 import { HttpErrorResponse } from '@angular/common/http';
+import { provideRouter } from '@angular/router';
 
 describe('JobOfferComponent', () => {
   let component: JobOfferComponent;
@@ -12,10 +13,11 @@ describe('JobOfferComponent', () => {
   let jobServiceSpy: jasmine.SpyObj<JobService>;
 
   beforeEach(async () => {
-    jobServiceSpy = jasmine.createSpyObj('JobService', ['generateJobOffer']);
+    jobServiceSpy = jasmine.createSpyObj('JobService', ['generateJobOffer', 'approveJobOffer']);
     await TestBed.configureTestingModule({
       imports: [JobOfferComponent],
       providers: [
+        provideRouter([]),
         { provide: JobService, useValue: jobServiceSpy }
       ]
     })
@@ -28,6 +30,18 @@ describe('JobOfferComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('shows the approved title and a link without opening a browser popup', () => {
+    component.originalBrief = MOCK_JOB_GENERATION_REQUEST;
+    jobServiceSpy.approveJobOffer.and.returnValue(of({}));
+    component.onApproveOffer(MOCK_JOB_GENERATION_RESPONSE);
+    fixture.detectChanges();
+
+    const status = fixture.nativeElement.querySelector('[role="status"]') as HTMLElement;
+    expect(status.textContent).toContain(MOCK_JOB_GENERATION_RESPONSE.jobOffer.inferredTitle);
+    expect(status.parentElement?.querySelector('a')?.getAttribute('href')).toBe('/jobs/job-listing');
+    expect(component.originalBrief).toBeNull();
   });
 
   it('calls service and sets generatedJobOffer on success', () => {

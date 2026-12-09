@@ -1,4 +1,5 @@
 import { CommonModule } from '@angular/common';
+import { ConfirmationDialog, ConfirmationDialogComponent } from '../../../../shared/components/confirmation-dialog.component';
 import { HttpErrorResponse } from '@angular/common/http';
 import { Component, OnInit, inject } from '@angular/core';
 import { FormsModule } from '@angular/forms';
@@ -31,11 +32,13 @@ import { CvIngestionService } from '../../services/cv-ingestion.service';
 @Component({
   selector: 'app-cv-workspace',
   standalone: true,
-  imports: [CommonModule, FormsModule, RouterLink],
+  imports: [CommonModule, FormsModule, RouterLink, ConfirmationDialogComponent],
+  providers: [ConfirmationDialog],
   templateUrl: './cv-workspace.component.html',
   styleUrl: './cv-workspace.component.scss',
 })
 export class CvWorkspaceComponent implements OnInit {
+  private readonly confirmation = inject(ConfirmationDialog);
   /**
    * Candidate details arrive asynchronously, so a cross-page citation target may be rendered shortly after the
    * router updates the URL. Retry for at most one second instead of silently losing the scroll on the first miss.
@@ -573,7 +576,14 @@ export class CvWorkspaceComponent implements OnInit {
 
   reprocessDocument(document: CandidateDocumentDetails): void {
     if (!this.candidateDetails?.correctionAllowed || !document.originalAvailable || this.busyAction) return;
-    if (!window.confirm('Reprocess this stored original? Existing evaluations will be marked stale.')) return;
+    const candidateId = this.selectedCandidateId;
+    this.confirmation.open({ title: 'Reprocess CV?', message: 'Reprocess this stored original? Existing evaluations will be marked stale.',
+      action: 'Reprocess CV' }, () => {
+      if (this.selectedCandidateId === candidateId && !this.busyAction) this.reprocessConfirmed(document);
+    });
+  }
+
+  private reprocessConfirmed(document: CandidateDocumentDetails): void {
     this.start('document');
     this.service.reprocessDocument(document.id).pipe(
       switchMap(() => forkJoin({
@@ -610,7 +620,14 @@ export class CvWorkspaceComponent implements OnInit {
 
   deleteOriginal(document: CandidateDocumentDetails): void {
     if (!document.administrationAllowed || !document.originalAvailable || this.busyAction) return;
-    if (!window.confirm(`Delete the stored original for ${document.originalFilename}? Candidate data remains available.`)) return;
+    const candidateId = this.selectedCandidateId;
+    this.confirmation.open({ title: 'Delete stored original?', message: `Delete the stored original for ${document.originalFilename}? Candidate data remains available.`,
+      action: 'Delete original', destructive: true }, () => {
+      if (this.selectedCandidateId === candidateId && !this.busyAction) this.deleteOriginalConfirmed(document);
+    });
+  }
+
+  private deleteOriginalConfirmed(document: CandidateDocumentDetails): void {
     this.start('document');
     // Refresh within the same observable chain so the busy state covers both mutation and the authoritative reload.
     this.service.deleteOriginal(document.id).pipe(
@@ -641,11 +658,17 @@ export class CvWorkspaceComponent implements OnInit {
     if (!this.isAdministrator || !this.selectedCandidateId || this.candidateUnderLegalHold || this.busyAction) return;
     const candidate = this.candidates.find((item) => item.id === this.selectedCandidateId);
     const label = candidate?.name || `candidate #${this.selectedCandidateId}`;
-    if (!window.confirm(
-      `Permanently erase ${label}, including CV documents, stored originals, and evaluations? This cannot be undone.`,
-    )) return;
-
     const erasedId = this.selectedCandidateId;
+    this.confirmation.open({ title: 'Permanently erase candidate?',
+      message: `Permanently erase ${label}, including CV documents, stored originals, and evaluations? This cannot be undone.`,
+      action: 'Erase candidate permanently', destructive: true }, () => {
+      if (this.selectedCandidateId === erasedId && !this.candidateUnderLegalHold && !this.busyAction && this.isAdministrator) {
+        this.eraseConfirmed(erasedId);
+      }
+    });
+  }
+
+  private eraseConfirmed(erasedId: number): void {
     this.start('erasure');
     this.service.eraseCandidate(erasedId).pipe(finalize(() => this.busyAction = null)).subscribe({
       next: () => {

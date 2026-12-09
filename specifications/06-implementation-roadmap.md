@@ -988,17 +988,22 @@ remains disabled. Next: the post-OpenAPI frontend design refresh.
 
 ### Post-OpenAPI frontend design refresh (before Phase 7)
 
+**Complete.** Staging smoke tests were reported passing after PR #350: desktop and narrow layouts, Cancel
+and Escape on the candidate erasure dialog, and the inline notice after approving a test job. The refresh
+covers sign-in, responsive navigation, the signed-in pages, dashboard evaluation charts, and in-app confirmations.
+The staging disk-space follow-up remains separate.
+
 Redacted design references: [sign-in page](assets/frontend-refresh/sign-in-redacted.png) and
 [signed-in desktop menu](assets/frontend-refresh/desktop-menu-redacted.png). These references illustrate the
 existing branding and two-row navigation issue; they are not redesign mockups.
 
-- [ ] Use the NevGiU logo and reference screenshots to define a coordinated color palette for the Angular app.
+- [x] Use the NevGiU logo and reference screenshots to define a coordinated color palette for the Angular app.
   Check contrast for text, controls, and focus indicators before adopting the palette.
-- [ ] Keep the signed-in desktop header on one row, including when admin links are visible. Keep core recruiter
+- [x] Keep the signed-in desktop header on one row, including when admin links are visible. Keep core recruiter
   links visible, group account actions and admin links in compact menus, and avoid putting the email and sign-out
   controls on a second row. When space is tight, collapse navigation instead of letting it wrap or overflow.
   Preserve active-page indicators, role-based visibility, and existing routes. Verify keyboard navigation.
-- [ ] Review the proposed palette and menu against the reference screenshots before implementation.
+- [x] Review the proposed palette and menu against the reference screenshots before implementation.
 
 #### Proposed palette and navigation
 

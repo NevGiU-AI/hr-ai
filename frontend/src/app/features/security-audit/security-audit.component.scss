@@ -10,5 +10,7 @@ thead th { background: #e8eef9; color: var(--brand-navy); font-size: 0.8rem; tex
 td { overflow-wrap: anywhere; }
 td:first-child { white-space: nowrap; }
 .outcome { background: #e7f6ec; border-radius: 999px; color: #18733b; display: inline-block; padding: 0.2rem 0.55rem; }
+// Keep short status labels intact while long cell content can still wrap.
+.outcome { white-space: nowrap; }
 .outcome.failure { background: #fff3cd; color: #7a4d00; }
 .pagination { align-items: center; display: flex; flex-wrap: wrap; gap: .75rem; justify-content: flex-end; }

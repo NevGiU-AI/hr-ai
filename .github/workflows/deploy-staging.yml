@@ -137,7 +137,7 @@ jobs:
           backend_image="$REGISTRY/$BACKEND_IMAGE_NAME:$REVISION"
           frontend_image="$REGISTRY/$FRONTEND_IMAGE_NAME:$REVISION"
           ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
-            "chmod 750 /opt/nevgiu/deploy/deploy.sh && /opt/nevgiu/deploy/deploy.sh '$backend_image' '$frontend_image'"
+            "chmod 750 /opt/nevgiu/deploy/deploy.sh && HR_AI_STAGING_DISK_POLICY=true /opt/nevgiu/deploy/deploy.sh '$backend_image' '$frontend_image'"
 
       - name: Smoke-test staging
         id: smoke_test
@@ -152,7 +152,7 @@ jobs:
         shell: bash
         run: |
           ssh -i ~/.ssh/deploy_key "$DEPLOY_USER@$DEPLOY_HOST" \
-            "/opt/nevgiu/deploy/deploy.sh --rollback"
+            "HR_AI_STAGING_DISK_POLICY=true /opt/nevgiu/deploy/deploy.sh --rollback"
 
       - name: Verify staging after rollback
         if: failure() && steps.deploy.outcome == 'success' && steps.smoke_test.outcome == 'failure'

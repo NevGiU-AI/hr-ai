@@ -9,7 +9,7 @@ scrape_configs:
       includedNames: [hr_ai_cv_chat_stage_seconds]
     static_configs:
       - targets: ["backend:8080"]
-    # Do not store framework, JVM or provider series. Retain only the fixed stage labels and histogram boundary.
+    # Keep the CV-chat schema isolated from the built-in metrics jobs below.
     metric_relabel_configs:
       - source_labels: [__name__]
         regex: hr_ai_cv_chat_stage_seconds_(bucket|count|sum|max)
@@ -21,4 +21,59 @@ scrape_configs:
         regex: completed|failed
         action: keep
       - regex: __name__|job|instance|stage|outcome|le
+        action: labelkeep
+
+  - job_name: hr-ai-http-staging
+    metrics_path: /actuator/prometheus
+    params:
+      includedNames: [http_server_requests_seconds, http_client_requests_seconds]
+    static_configs:
+      - targets: ["backend:8080"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: http_(server|client)_requests_seconds_(count|sum|max)
+        action: keep
+      # Store reviewed route templates and bounded fallback values, never concrete paths
+      # carrying IDs or query strings. Health is included; the scrape endpoint is not.
+      - source_labels: [__name__, uri]
+        regex: 'http_server_requests_seconds_(count|sum|max);(/actuator/health|UNKNOWN|NOT_FOUND|REDIRECTION|root|/|/api/(auth(/(csrf|login|me|logout|password))?|admin/(security-events|users(/\{accountId\}/(roles|status|sessions/revoke|lockout/unlock|password))?)|candidates(/(import(/(archive|initial))?|\{candidateId\}(/(details|metadata))?))?|evaluations|dashboard/(job-activity|unevaluated-candidates|summary|evaluations)|jobs(/(generate|approve|\{id\}))?|cv-documents/\{documentId\}/(original|legal-hold|reprocess)|chat/(candidates/(resolve|search|scope|compare|\{candidateId\})|tools/(discover|organization-discover|confirmed-scope)|transcription|conversations(/\{id\}(/(messages|scope))?))))|http_client_requests_seconds_(count|sum|max);(/(v1/)?(chat/completions|embeddings|audio/transcriptions)|none|UNKNOWN)'
+        action: keep
+      # Outbound meters appear only for instrumented clients. Do not retain arbitrary hosts.
+      - source_labels: [__name__, client_name]
+        regex: 'http_server_requests_seconds_(count|sum|max);|http_client_requests_seconds_(count|sum|max);(api\.openai\.com|none)?'
+        action: keep
+      - regex: __name__|job|instance|method|status|uri|outcome|exception|error|client_name
+        action: labelkeep
+
+  - job_name: hr-ai-runtime-staging
+    metrics_path: /actuator/prometheus
+    params:
+      includedNames:
+        - jvm_memory_used_bytes
+        - jvm_memory_max_bytes
+        - jvm_gc_pause_seconds
+        - jvm_threads_live_threads
+        - jvm_classes_loaded_classes
+        - process_cpu_usage
+        - system_cpu_usage
+        - process_uptime_seconds
+        - process_files_open_files
+        - disk_free_bytes
+        - disk_total_bytes
+        - jdbc_connections_active
+        - jdbc_connections_idle
+        - jdbc_connections_max
+        - hikaricp_connections_pending
+        - application_started_time_seconds
+        - application_ready_time_seconds
+        - logback_events
+        - logback_events_total
+    static_configs:
+      - targets: ["backend:8080"]
+    metric_relabel_configs:
+      - source_labels: [__name__]
+        regex: jvm_memory_(used|max)_bytes|jvm_gc_pause_seconds_(count|sum|max)|jvm_threads_live_threads|jvm_classes_loaded_classes|process_(cpu_usage|uptime_seconds|files_open_files)|system_cpu_usage|disk_(free|total)_bytes|jdbc_connections_(active|idle|max)|hikaricp_connections_pending|application_(started|ready)_time_seconds|logback_events_total
+        action: keep
+      # Preserve metric dimensions (e.g. heap area and pool name) to avoid merging series.
+      - regex: __name__|job|instance|area|id|action|cause|gc|path|name|pool|main_application_class|level
         action: labelkeep

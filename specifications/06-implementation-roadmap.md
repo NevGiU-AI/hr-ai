@@ -1037,15 +1037,16 @@ recruiter workflows stay unchanged. Review this proposal before changing the Ang
 
 ### Post-refresh staging image retention
 
-Defer the retention policy until after the frontend design refresh. A staging image pull failed while writing to
-containerd with 153 MB free on the root filesystem; targeted local image cleanup brought free space to 4.3 GB.
-See [BUG-004](27-bug-resolution-log.md#bug-004--staging-image-pull-failed-because-the-vps-disk-was-full) for
-the diagnosis and recovery evidence.
+Completed and verified on staging in [PR #353](https://github.com/NevGiU-AI/hr-ai/pull/353).
+See [BUG-004](27-bug-resolution-log.md#bug-004--staging-image-pull-failed-because-the-vps-disk-was-full)
+for the incidents, recovery, and staging evidence.
 
-- [ ] Define a staging-only retention policy that preserves every image referenced by a container and both the
-  active and previous deployment manifests. Keep volumes and registry images out of scope.
-- [ ] Preview candidates before deletion, avoid cleanup during deployment, and verify actual free space afterward.
-  Add a disk-space check before image pulls so low headroom is reported before a deployment fails.
+- [x] Add a staging-only, preview-first cleanup command that protects images used by running or stopped
+  containers and those referenced by the active and rollback manifests. Leave volumes and registry images out of scope.
+- [x] Serialize staging deployment, rollback, and cleanup commands on the VPS, and require at least 4 GiB
+  available on the Docker and containerd storage filesystems before pulling new images.
+- [x] Verify staging deployment, preview an eligible old tag, confirm refusal of the active tag, and check
+  post-deployment disk headroom. No deletion was needed during verification.
 
 ### Post-refresh speech evaluation and BDD (deferred Step 12, before Phase 7)
 

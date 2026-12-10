@@ -261,8 +261,22 @@ untouched. The retry was reported successful. Disk usage was still 95% immediate
 post-deployment free space was not recorded. A pull can need space for both the downloaded layer and
 its unpacked contents, so a completed download is not proof that the filesystem has enough headroom.
 
-The cleanup restored enough space for a retry, but did not prevent recurrence. Follow-up remains open:
-[staging image retention](06-implementation-roadmap.md#post-refresh-staging-image-retention) and a
-pre-pull disk-space check. Use measured filesystem free space after cleanup rather than summing Docker's
-reported image sizes.
+### Prevention and staging verification — PR #353
+
+[PR #353](https://github.com/NevGiU-AI/hr-ai/pull/353) added a staging-only pre-pull check: both Docker
+storage paths must have at least 4 GiB available before either application image is pulled. It also
+added a manual cleanup command that previews explicit local tags by default and protects images used
+by running or stopped containers and by the active and rollback manifests. Cleanup does not touch
+containers, volumes, or registry images. Production deployment behavior is unchanged.
+
+Before deploying, targeted cleanup brought staging to 6,558,704 KiB available (6.25 GiB). Both
+`/var/lib/docker` and `/var/lib/containerd` were on `/dev/sda1`; these were two readings of the same
+free space, not separate pools. The staging deployment succeeded. The manual verification confirmed
+that an eligible old tag could be previewed, the active backend tag was refused, and post-deployment
+free space passed the check. The exact post-deployment value was not recorded. No images were deleted
+during verification.
+
+The [roadmap follow-up](06-implementation-roadmap.md#post-refresh-staging-image-retention) is complete.
+The 4 GiB floor is a buffer, not a guarantee that every pull will fit. Use measured filesystem free
+space after cleanup rather than summing Docker's reported image sizes.
 

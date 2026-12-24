@@ -1,4 +1,5 @@
 @let signedInUser = auth.user$ | async;
+@if (!isLoginPage()) {
 <header class="app-header" [class.app-header--signed-out]="!signedInUser">
   <a class="brand" routerLink="/jobs/job-offer" aria-label="NevGiu HR AI Recruitment home" (click)="closeNavigation()">
     <img src="/nevgiu_logo.png" alt="NevGiu" />
@@ -31,6 +32,7 @@
     </nav>
   </ng-container>
 </header>
+}
 <main>
   <router-outlet />
 </main>

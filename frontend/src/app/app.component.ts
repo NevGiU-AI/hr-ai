@@ -1,6 +1,8 @@
 import { AsyncPipe, NgIf } from '@angular/common';
 import { Component, inject, signal } from '@angular/core';
-import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { toSignal } from '@angular/core/rxjs-interop';
+import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
+import { filter, map } from 'rxjs';
 import { AuthService } from './core/auth/auth.service';
 
 @Component({
@@ -12,6 +14,10 @@ import { AuthService } from './core/auth/auth.service';
 export class AppComponent {
   readonly auth = inject(AuthService);
   private readonly router = inject(Router);
+  readonly isLoginPage = toSignal(this.router.events.pipe(
+    filter(event => event instanceof NavigationEnd),
+    map(() => this.router.routerState.snapshot.root.firstChild?.routeConfig?.path === 'login'),
+  ), { initialValue: false });
   title = 'HR AI Recruitment';
   readonly menuOpen = signal(false);
   readonly accountOpen = signal(false);

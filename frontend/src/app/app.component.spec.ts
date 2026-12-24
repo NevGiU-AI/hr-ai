@@ -1,9 +1,13 @@
+import { Component } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { AppComponent } from './app.component';
-import { provideRouter } from '@angular/router';
+import { provideRouter, Router } from '@angular/router';
 import { BehaviorSubject, of } from 'rxjs';
 import { AuthUser } from './core/auth/auth.models';
 import { AuthService } from './core/auth/auth.service';
+
+@Component({ template: '' })
+class TestRouteComponent {}
 
 describe('AppComponent', () => {
   const user: AuthUser = { id: 1, email: 'admin@example.com', organizationId: 'default', roles: ['ADMIN'] };
@@ -17,7 +21,10 @@ describe('AppComponent', () => {
     auth.logout.calls.reset();
     await TestBed.configureTestingModule({
       imports: [AppComponent],
-      providers: [provideRouter([]), { provide: AuthService, useValue: auth }],
+      providers: [provideRouter([
+        { path: 'login', component: TestRouteComponent },
+        { path: 'dashboard', component: TestRouteComponent },
+      ]), { provide: AuthService, useValue: auth }],
     }).compileComponents();
   });
 
@@ -98,6 +105,20 @@ describe('AppComponent', () => {
     auth.user$.next(user);
     fixture.detectChanges();
     expect(fixture.nativeElement.querySelector('.app-header--signed-out')).toBeNull();
+  });
+
+  it('omits the header on login and restores it on app routes', async () => {
+    const fixture = TestBed.createComponent(AppComponent);
+    const router = TestBed.inject(Router);
+    fixture.detectChanges();
+
+    await router.navigateByUrl('/login?returnUrl=%2Fdashboard');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-header')).toBeNull();
+
+    await router.navigateByUrl('/dashboard');
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('.app-header nav')).not.toBeNull();
   });
 
 });

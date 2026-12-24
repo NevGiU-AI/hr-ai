@@ -3,7 +3,8 @@
   color: var(--brand-navy);
   display: grid;
   isolation: isolate;
-  min-height: calc(100vh - var(--signed-out-header-height, 3.5rem));
+  min-height: 100vh;
+  min-height: 100dvh;
   overflow: clip;
   padding: 2rem 1rem;
   place-items: center;

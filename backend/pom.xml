@@ -27,6 +27,9 @@
              the three-argument overload, so it falls back to the standard Java method name.
              This RC includes the matching override (JUnit Pioneer PR #844). -->
         <junit-pioneer.version>3.0.0-RC1</junit-pioneer.version>
+        <!-- Enable readable Surefire XML testcase names locally or in CI with -Dtest.reports.phrased-names=true.
+             This flag does not disable JUnit Pioneer's display-name generator. -->
+        <test.reports.phrased-names>false</test.reports.phrased-names>
         <!-- Spring Boot's parent POM consumes this property when it imports the Testcontainers BOM. It therefore
              controls every versionless org.testcontainers dependency declared below (JUnit, PostgreSQL, JDBC, and
              their transitive Testcontainers core modules). Version 1.21.4 adds Docker Engine 29 API negotiation;
@@ -204,13 +207,12 @@
                 <artifactId>maven-surefire-plugin</artifactId>
                 <!-- Spring Boot 4.1.2 manages Surefire at 3.5.6; inherit it instead of declaring a version here. -->
                 <configuration>
-                    <!-- Pioneer generates the name; Surefire otherwise writes the Java method name
-                         to the XML testcase name attribute. Use the generated name there for local
-                         and CI reports without changing suite names, filenames, or console output. -->
+                    <!-- Keep Java method names in XML by default. When opted in, use the generated
+                         display name without changing suite names, filenames, or console output. -->
                     <!-- Surefire retains the junit5 package name for this JUnit Platform XML
                          reporter. It works with JUnit 6 and does not select the JUnit version. -->
                     <statelessTestsetReporter implementation="org.apache.maven.plugin.surefire.extensions.junit5.JUnit5Xml30StatelessReporter">
-                        <usePhrasedTestCaseMethodName>true</usePhrasedTestCaseMethodName>
+                        <usePhrasedTestCaseMethodName>${test.reports.phrased-names}</usePhrasedTestCaseMethodName>
                     </statelessTestsetReporter>
                 </configuration>
             </plugin>

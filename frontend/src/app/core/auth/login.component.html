@@ -1,5 +1,5 @@
 <section class="login-shell">
-  <img class="login-watermark" src="/nevgiu_logo.png" alt="" aria-hidden="true" />
+  <div class="login-form-panel">
   <form class="login-card" [formGroup]="form" (ngSubmit)="submit()">
     <p class="eyebrow">Secure access</p>
     <h1>Sign in to HR AI</h1>
@@ -43,6 +43,8 @@
     <button class="btn btn-primary" type="submit" [disabled]="submitting">
       {{ submitting ? 'Signing in…' : 'Sign in' }}
     </button>
+    <img class="login-logo" src="/nevgiu_logo.png" alt="NevGiU" />
   </form>
+  </div>
   <img class="login-illustration" src="/login-hiring.svg" alt="" width="698" height="631" />
 </section>

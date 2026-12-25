@@ -149,6 +149,11 @@ when preserving a code identifier as one phrase improves clarity, paired undersc
 `@DisplayNameGeneration` on individual test classes. Use `@DisplayName` only when the generated text cannot accurately
 express the scenario; JUnit gives that explicit name precedence.
 
+Readable names in Surefire XML are opt-in with `-Dtest.reports.phrased-names=true`. That property
+changes XML reporting only, not JUnit's display-name generator or test selection. See
+[BUG-005](27-bug-resolution-log.md#bug-005--junit-display-names-fell-back-to-java-method-names)
+for diagnosis and report verification.
+
 ## Pull request descriptions
 
 Code comments and Javadoc explain a local contract or non-obvious implementation decision to a future source reader.

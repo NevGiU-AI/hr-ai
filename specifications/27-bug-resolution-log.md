@@ -280,3 +280,62 @@ The [roadmap follow-up](06-implementation-roadmap.md#post-refresh-staging-image-
 The 4 GiB floor is a buffer, not a guarantee that every pull will fit. Use measured filesystem free
 space after cleanup rather than summing Docker's reported image sizes.
 
+## BUG-005 — JUnit display names fell back to Java method names
+
+### Symptoms and diagnosis
+
+On JUnit Jupiter `6.0.3` with Pioneer `2.3.0`, `DashboardSummaryQueryTest` passed, but IntelliJ
+showed the Java method name instead of a readable phrase. The JUnit run used Java 21 and the
+`hr-ai-recruitment` module classpath, and the test resources root was configured correctly.
+Looking at the IDE tree alone could not tell us whether JUnit generated the phrase.
+
+We temporarily injected `TestInfo` into the test and printed `getDisplayName()`. JUnit returned
+`countsDistinctCurrentPairsWithoutChangingOrganizationTotalsWhenFiltered(TestInfo)`.
+The runtime classloader found exactly one `junit-platform.properties`, under
+`backend/target/test-classes`, and the copied file contained the expected generator setting.
+The `(TestInfo)` suffix came from the temporary parameter. The diagnostic parameter and prints
+were removed after the investigation.
+
+The method signatures in the installed JARs explained the fallback: Pioneer `2.3.0` overrides
+the two-argument `generateDisplayNameForMethod` method, but JUnit 6 calls the three-argument
+overload. An overload is a different Java signature, so the call landed on the inherited
+`DisplayNameGenerator.Standard` implementation, which keeps the Java method name and includes
+the parameter signature. This was a naming issue, not a test execution failure.
+
+### Fix and reporting behavior
+
+- [JUnit Pioneer PR #844](https://github.com/junit-pioneer/junit-pioneer/pull/844/changes) adds the
+  matching override, released in [`3.0.0-RC1`](https://github.com/junit-pioneer/junit-pioneer/releases/tag/v3.0.0-RC1).
+  An override run confirmed that the RC restored the readable `TestInfo` name before we pinned
+  it as a test dependency, without changing HR AI's JUnit version.
+- The Maven XML still showed the raw method name after name generation was fixed. JUnit
+  generates the name; Surefire decides which name to serialize. We configured
+  `JUnit5Xml30StatelessReporter` and made `usePhrasedTestCaseMethodName` opt-in. The reporter's
+  `junit5` package name is historical and does not select the JUnit version. Surefire `3.5.6`
+  is inherited from Spring Boot `4.1.2`, so the backend does not pin it separately.
+- The default keeps Java method names in XML for local and CI consumers. Enabling the option
+  changes only the XML testcase name, not suite names, filenames, terminal output, or which
+  tests run. The same Maven flag works in CI; existing workflows do not opt in.
+  See the [Surefire reporting docs](https://maven.apache.org/surefire-archives/surefire-3.5.6/maven-surefire-plugin/examples/junit-platform.html#surefire-extensions-and-reports-configuration-for-displayname).
+
+### Reproduce and verify
+
+From the repository root in PowerShell, run one command at a time:
+
+```powershell
+mvn -f backend/pom.xml '-Dtest=DashboardSummaryQueryTest' test
+mvn -f backend/pom.xml '-Dtest=DashboardSummaryQueryTest' '-Dtest.reports.phrased-names=true' test
+```
+
+After each run, inspect the `<testcase name="…">` attribute in
+`backend/target/surefire-reports/TEST-com.nevgiu.hrai.dashboard.DashboardSummaryQueryTest.xml`.
+The next run replaces the report. The default name was
+`countsDistinctCurrentPairsWithoutChangingOrganizationTotalsWhenFiltered`; the opt-in name was
+`Counts distinct current pairs without changing organization totals when filtered`.
+A readable string in stdout does not prove that the name attribute changed.
+
+Both focused reporting runs passed. With the RC and phrased XML enabled, the full backend run
+found 475 tests with zero failures and zero errors. It skipped 23 tests, including nine PostgreSQL
+integration tests while Docker was unavailable. All nine passed when rerun after Docker started:
+461 passed across the two runs, with 14 opt-in provider and browser-recording tests not run.
+

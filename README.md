@@ -610,10 +610,13 @@ compatibility check without changing or renaming the image. The tests verify a c
 existing schema, stale audit-constraint removal, original-CV storage metadata, pgvector infrastructure, and Hibernate
 mapping validation.
 
-Backend test reports use JUnit Pioneer's
+Backend tests generate display names using JUnit Pioneer's
 [`ReplaceCamelCaseAndUnderscoreAndNumber`](https://junit-pioneer.org/docs/replace-camelcase-and-underscore-and-number/)
-as the global JUnit display-name generator. Descriptive method names therefore become readable report entries without
-class-level annotations; an explicit `@DisplayName` still takes precedence.
+as the global JUnit display-name generator. An explicit `@DisplayName` still takes precedence.
+Surefire XML reports keep Java method names by default. To write the generated names into
+`target/surefire-reports/TEST-*.xml`, pass `-Dtest.reports.phrased-names=true` to Maven locally or in CI.
+See [BUG-005](specifications/27-bug-resolution-log.md#bug-005--junit-display-names-fell-back-to-java-method-names)
+for the JUnit 6 compatibility issue and verification commands.
 
 Frontend tests require Node.js 20:
 

@@ -206,6 +206,8 @@
                     <!-- Pioneer generates the name; Surefire otherwise writes the Java method name
                          to the XML testcase name attribute. Use the generated name there for local
                          and CI reports without changing suite names, filenames, or console output. -->
+                    <!-- Surefire retains the junit5 package name for this JUnit Platform XML
+                         reporter. It works with JUnit 6 and does not select the JUnit version. -->
                     <statelessTestsetReporter implementation="org.apache.maven.plugin.surefire.extensions.junit5.JUnit5Xml30StatelessReporter">
                         <usePhrasedTestCaseMethodName>true</usePhrasedTestCaseMethodName>
                     </statelessTestsetReporter>
